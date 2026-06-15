@@ -2,6 +2,42 @@
 
 ---
 
+## 2026-06-15 — Braintree Drop-in Apple Pay 参数补全 + billingContact 回传
+
+### Apple Pay Drop-in 配置增强
+
+**前端（`public/js/braintree/server-sdk/dropin-ui.js`）：**
+
+- 新增常量 `AP_BUTTON_STYLE = 'black'`、`AP_SESSION_VERSION = 4`（v4 支持 `requiredBillingContactFields`）
+- `applePay` 配置补全：`buttonStyle`、`applePaySessionVersion`、`total.type: 'final'`、`requiredBillingContactFields: ['name','phone','email','postalAddress']`、`lineItems`
+- `updateConfiguration('applePay', ...)` 金额变更时同步上述新字段
+- `onPayClick` 提取 `payload.details.rawPaymentData.billingContact` → 作为 `apBillingContact` 传给后端
+
+**后端（`routes/braintree/server-sdk/dropin-ui.js`）：**
+
+- 新增 `ApplePayCard` 分支：用 `apBillingContact` 覆盖 `billing`（firstName/lastName/streetAddress/extendedAddress/locality/region/postalCode/countryCodeAlpha2）和 `customer`（firstName/lastName/email/internationalPhone）的默认常量
+- billingContact 字段守卫：`if (bc.xxx)` 只覆盖存在的字段，sandbox 无 email/phone 时保持常量不变
+
+**Apple Pay billingContact → transaction.sale 字段映射：**
+
+| billingContact 字段 | transaction.sale 字段 |
+|---|---|
+| `givenName` / `familyName` | `customer.firstName/lastName` + `billing.firstName/lastName` |
+| `addressLines[0]` | `billing.streetAddress` |
+| `addressLines[1]` | `billing.extendedAddress` |
+| `locality` | `billing.locality` |
+| `administrativeArea` | `billing.region` |
+| `postalCode` | `billing.postalCode` |
+| `countryCode` | `billing.countryCodeAlpha2` |
+| `emailAddress` | `customer.email` |
+| `phoneNumber` | `customer.internationalPhone`（剥非数字，COUNTRY_DIAL_MAP 取区号） |
+
+**设计文档同步更新：**
+- `docs/design/braintree/2026-06-11-design-fe-braintree-dropin-ui.md`
+- `docs/design/braintree/2026-06-11-design-be-braintree-dropin-ui.md`
+
+---
+
 ## 2026-06-13 — 子域名路由隔离 + Braintree 多轮优化
 
 ### 子域名路由（`src/app.js`）

@@ -39,6 +39,10 @@
   var PP_ITEM_PRODUCT_CODE = "BT-DEMO-001";
   var PP_ITEM_URL = "https://cwen5.com";
 
+  // Apple Pay Drop-in 专属配置常量
+  var AP_BUTTON_STYLE    = "black"; // 'black' | 'white' | 'white-outline'
+  var AP_SESSION_VERSION = 4;       // ApplePaySession version (Braintree default: 2; v4 supports requiredBillingContactFields)
+
   // Google Pay Drop-in 专属配置常量
   var GP_COUNTRY_CODE    = "US";
   var GP_TOTAL_LABEL     = "Total";
@@ -139,10 +143,15 @@
       paypalCredit: paypalConfig, // 同一对象，配置始终一致
       venmo: { allowNewBrowserTab: false },
       applePay: {
-        displayName: MERCHANT_NAME,
+        buttonStyle:            AP_BUTTON_STYLE,
+        applePaySessionVersion: AP_SESSION_VERSION,
+        displayName:            MERCHANT_NAME,
         paymentRequest: {
-          total: { label: MERCHANT_NAME, amount: currentAmount },
-          currencyCode: currentCurrency,
+          // countryCode / merchantCapabilities / supportedNetworks are auto-set by Braintree from gateway config
+          currencyCode:                 currentCurrency,
+          total: { label: MERCHANT_NAME, amount: currentAmount, type: "final" },
+          requiredBillingContactFields: ["name", "phone", "email", "postalAddress"],
+          lineItems: [{ label: PP_ITEM_NAME, amount: currentAmount, type: "final" }],
         },
       },
       googlePay: {
@@ -231,8 +240,10 @@
           dropinInstance.updateConfiguration(key, "amountBreakdown", newBreakdown);
         });
         dropinInstance.updateConfiguration("applePay", "paymentRequest", {
-          total: { label: MERCHANT_NAME, amount: currentAmount },
-          currencyCode: currentCurrency,
+          currencyCode:                 currentCurrency,
+          total: { label: MERCHANT_NAME, amount: currentAmount, type: "final" },
+          requiredBillingContactFields: ["name", "phone", "email", "postalAddress"],
+          lineItems: [{ label: PP_ITEM_NAME, amount: currentAmount, type: "final" }],
         });
         dropinInstance.updateConfiguration("googlePay", "transactionInfo", {
           countryCode:      GP_COUNTRY_CODE,
@@ -338,19 +349,30 @@
       console.log("full payload:", payload);
       console.groupEnd();
 
+      var apBillingContact =
+        payload.type === "ApplePayCard" &&
+        payload.details &&
+        payload.details.rawPaymentData &&
+        payload.details.rawPaymentData.billingContact
+          ? payload.details.rawPaymentData.billingContact
+          : undefined;
+      console.log("[dropin-PROBE] apBillingContact:", apBillingContact);
+
       fetch(DEMO.urls.transaction, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          nonce:        payload.nonce,
-          deviceData:   payload.deviceData,
-          paymentType:  payload.type,
-          amount:       currentAmount,
-          currency:     currentCurrency,
+          nonce:             payload.nonce,
+          deviceData:        payload.deviceData,
+          paymentType:       payload.type,
+          amount:            currentAmount,
+          currency:          currentCurrency,
           // PayPal：从 payload.details 提取买家联系方式传给后端
-          payerEmail:   payload.details && payload.details.email   || undefined,
-          payerPhone:   payload.details && payload.details.phone   || undefined,
-          payerCountry: payload.details && payload.details.countryCode || undefined,
+          payerEmail:        payload.details && payload.details.email   || undefined,
+          payerPhone:        payload.details && payload.details.phone   || undefined,
+          payerCountry:      payload.details && payload.details.countryCode || undefined,
+          // Apple Pay：把 billingContact 直接传后端覆盖默认常量
+          apBillingContact:  apBillingContact,
         }),
       })
         .then(function (r) {

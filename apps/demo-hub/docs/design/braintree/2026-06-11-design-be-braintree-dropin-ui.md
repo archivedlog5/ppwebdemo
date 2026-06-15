@@ -109,7 +109,21 @@ res.render 传出的字段（工厂已内置）：
   "deviceData":  "...",
   "paymentType": "CreditCard | PayPalAccount | VenmoAccount | ApplePayCard | AndroidPayCard",
   "amount":      "10.00",
-  "currency":    "USD"
+  "currency":    "USD",
+  "payerEmail":  "...",          // PayPal 专属：payload.details.email
+  "payerPhone":  "...",          // PayPal 专属：payload.details.phone
+  "payerCountry": "...",         // PayPal 专属：payload.details.countryCode
+  "apBillingContact": {          // Apple Pay 专属：payload.details.rawPaymentData.billingContact
+    "givenName": "Cross",
+    "familyName": "Wen",
+    "addressLines": ["113 street"],
+    "locality": "New York",
+    "administrativeArea": "NY",
+    "postalCode": "10013",
+    "countryCode": "US",
+    "emailAddress": "...",       // 若 requiredBillingContactFields 含 email
+    "phoneNumber": "..."         // 若 requiredBillingContactFields 含 phone
+  }
 }
 ```
 
@@ -207,12 +221,39 @@ function buildTransaction(nonce, amount, extra) {
     }
   }
 
+  // Apple Pay 专属：用 sheet 收集的真实 billingContact 覆盖默认常量
+  if (paymentType === 'ApplePayCard' && extra.apBillingContact) {
+    var bc = extra.apBillingContact
+    if (bc.givenName || bc.familyName) {
+      params.customer.firstName = bc.givenName  || C.BILLING_FIRST_NAME
+      params.customer.lastName  = bc.familyName || C.BILLING_LAST_NAME
+      params.billing.firstName  = bc.givenName  || C.BILLING_FIRST_NAME
+      params.billing.lastName   = bc.familyName || C.BILLING_LAST_NAME
+    }
+    if (bc.addressLines && bc.addressLines[0]) {
+      params.billing.streetAddress   = bc.addressLines[0]
+      params.billing.extendedAddress = bc.addressLines[1] || ''
+    }
+    if (bc.locality)           params.billing.locality           = bc.locality
+    if (bc.administrativeArea) params.billing.region             = bc.administrativeArea
+    if (bc.postalCode)         params.billing.postalCode         = bc.postalCode
+    if (bc.countryCode)        params.billing.countryCodeAlpha2  = bc.countryCode
+    if (bc.emailAddress)       params.customer.email             = bc.emailAddress
+    if (bc.phoneNumber) {
+      var apDialCode = C.COUNTRY_DIAL_MAP[bc.countryCode] || '1'
+      params.customer.internationalPhone = {
+        countryCode:    apDialCode,
+        nationalNumber: bc.phoneNumber.replace(/\D/g, ''),
+      }
+    }
+  }
+
   // Venmo 专属：descriptor 只支持 name，max 22 chars
   if (paymentType === 'VenmoAccount') {
     params.descriptor = { name: 'DEMO*BT DROPIN' }
   }
 
-  // CreditCard / ApplePayCard / AndroidPayCard：base 参数已足够
+  // CreditCard / AndroidPayCard：base 参数已足够
 
   return params
 }
@@ -223,9 +264,9 @@ function buildTransaction(nonce, amount, extra) {
 | Drop-in `payload.type` | 支付方式 | 专属参数 |
 |---|---|---|
 | `CreditCard` | 信用卡 | 无 |
-| `PayPalAccount` | PayPal | `options.paypal` |
+| `PayPalAccount` | PayPal | `options.paypal`；`extra.payerEmail/Phone/Country` 覆盖 customer |
 | `VenmoAccount` | Venmo | `descriptor`（name-only） |
-| `ApplePayCard` | Apple Pay | 无 |
+| `ApplePayCard` | Apple Pay | `extra.apBillingContact` 覆盖 billing + customer（givenName/familyName/addressLines/locality/administrativeArea/postalCode/countryCode/emailAddress/phoneNumber） |
 | `AndroidPayCard` | Google Pay | 无（Braintree 内部叫 AndroidPayCard） |
 
 ## 6. POST 响应

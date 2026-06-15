@@ -103,6 +103,33 @@ module.exports = createBraintreeRoute({
       }
     }
 
+    if (paymentType === "ApplePayCard" && extra.apBillingContact) {
+      var bc = extra.apBillingContact;
+      // 用 Apple Pay sheet 收集的真实账单联系方式覆盖默认常量
+      if (bc.givenName || bc.familyName) {
+        params.customer.firstName = bc.givenName  || C.BILLING_FIRST_NAME;
+        params.customer.lastName  = bc.familyName || C.BILLING_LAST_NAME;
+        params.billing.firstName  = bc.givenName  || C.BILLING_FIRST_NAME;
+        params.billing.lastName   = bc.familyName || C.BILLING_LAST_NAME;
+      }
+      if (bc.addressLines && bc.addressLines[0]) {
+        params.billing.streetAddress   = bc.addressLines[0];
+        params.billing.extendedAddress = bc.addressLines[1] || "";
+      }
+      if (bc.locality)           params.billing.locality           = bc.locality;
+      if (bc.administrativeArea) params.billing.region             = bc.administrativeArea;
+      if (bc.postalCode)         params.billing.postalCode         = bc.postalCode;
+      if (bc.countryCode)        params.billing.countryCodeAlpha2  = bc.countryCode;
+      if (bc.emailAddress)       params.customer.email             = bc.emailAddress;
+      if (bc.phoneNumber) {
+        var apDialCode = C.COUNTRY_DIAL_MAP[bc.countryCode] || "1";
+        params.customer.internationalPhone = {
+          countryCode:    apDialCode,
+          nationalNumber: bc.phoneNumber.replace(/\D/g, ""),
+        };
+      }
+    }
+
     if (paymentType === "VenmoAccount") {
       params.descriptor = { name: C.DESCRIPTOR_NAME };
     }

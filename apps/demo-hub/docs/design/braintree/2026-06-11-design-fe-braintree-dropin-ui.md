@@ -122,6 +122,10 @@ Drop-in CDN 必须先于业务 JS 加载，否则 `braintree.dropin` 不可用�
   var dropinInstance  = null
 
   // PayPal 常量（略）...
+  // Apple Pay Drop-in 专属常量
+  var AP_BUTTON_STYLE    = 'black'  // 'black' | 'white' | 'white-outline'
+  var AP_SESSION_VERSION = 4        // ApplePaySession version（Braintree 默认 2；v4 支持 requiredBillingContactFields）
+
   // Google Pay Drop-in 专属常量
   var GP_COUNTRY_CODE    = 'US'
   var GP_TOTAL_LABEL     = 'Total'
@@ -173,10 +177,15 @@ Drop-in CDN 必须先于业务 JS 加载，否则 `braintree.dropin` 不可用�
       paypalCredit: paypalConfig,  // 配置始终一致
       venmo:    { allowNewBrowserTab: false },
       applePay: {
-        displayName:    MERCHANT_NAME,
+        buttonStyle:            AP_BUTTON_STYLE,    // 'black' | 'white' | 'white-outline'
+        applePaySessionVersion: AP_SESSION_VERSION, // v4：支持 requiredBillingContactFields
+        displayName:            MERCHANT_NAME,
         paymentRequest: {
-          total:        { label: MERCHANT_NAME, amount: currentAmount },
-          currencyCode: currentCurrency,
+          // countryCode / merchantCapabilities / supportedNetworks 由 Braintree 从 gateway 配置自动注入
+          currencyCode:                 currentCurrency,
+          total: { label: MERCHANT_NAME, amount: currentAmount, type: 'final' },
+          requiredBillingContactFields: ['name', 'phone', 'email', 'postalAddress'],
+          lineItems: [{ label: PP_ITEM_NAME, amount: currentAmount, type: 'final' }],
         },
       },
       googlePay: {
@@ -249,8 +258,10 @@ function wireControls() {
     if (!dropinInstance) return
     dropinInstance.updateConfiguration('paypal', 'amount', currentAmount)
     dropinInstance.updateConfiguration('applePay', 'paymentRequest', {
-      total: { label: MERCHANT_NAME, amount: currentAmount },
-      currencyCode: currentCurrency,
+      currencyCode:                 currentCurrency,
+      total: { label: MERCHANT_NAME, amount: currentAmount, type: 'final' },
+      requiredBillingContactFields: ['name', 'phone', 'email', 'postalAddress'],
+      lineItems: [{ label: PP_ITEM_NAME, amount: currentAmount, type: 'final' }],
     })
     dropinInstance.updateConfiguration('googlePay', 'transactionInfo', {
       countryCode:      GP_COUNTRY_CODE,
@@ -353,19 +364,31 @@ function onPayClick(instance, payBtn) {
     // payload.threeDSecureInfo: 3DS 认证信息（3DS 开启时存在）
     console.log('[dropin] requestPaymentMethod payload:', payload)
 
+    // Apple Pay：提取 billingContact（requiredBillingContactFields 收集到的地址 + 联系方式）
+    var apBillingContact =
+      payload.type === 'ApplePayCard' &&
+      payload.details &&
+      payload.details.rawPaymentData &&
+      payload.details.rawPaymentData.billingContact
+        ? payload.details.rawPaymentData.billingContact
+        : undefined
+    console.log('[dropin-PROBE] apBillingContact:', apBillingContact)
+
     fetch(DEMO.urls.transaction, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        nonce:        payload.nonce,
-        deviceData:   payload.deviceData,
-        paymentType:  payload.type,
-        amount:       currentAmount,
-        currency:     currentCurrency,
+        nonce:            payload.nonce,
+        deviceData:       payload.deviceData,
+        paymentType:      payload.type,
+        amount:           currentAmount,
+        currency:         currentCurrency,
         // PayPal：从 payload.details 提取真实买家联系方式，后端用于 customer/shipping internationalPhone
-        payerEmail:   payload.details && payload.details.email   || undefined,
-        payerPhone:   payload.details && payload.details.phone   || undefined,
-        payerCountry: payload.details && payload.details.countryCode || undefined,
+        payerEmail:       payload.details && payload.details.email   || undefined,
+        payerPhone:       payload.details && payload.details.phone   || undefined,
+        payerCountry:     payload.details && payload.details.countryCode || undefined,
+        // Apple Pay：把 billingContact 直接传后端，覆盖 transaction.sale billing / customer 的默认常量
+        apBillingContact: apBillingContact,
       }),
     })
       .then(function (r) { return r.json() })
