@@ -217,12 +217,41 @@ if (extra.payerPhone) {
 
 ---
 
+### 规则 BT-8 — Hosted Fields 3DS liabilityOk 放行条件
+
+Braintree sandbox 的 `challenge_required` 状态需加入放行，否则 3DS challenge 跑完后误报失败：
+
+```js
+function liabilityOk(info) {
+  if (!info) return false;
+  if (info.liabilityShifted === true) return true;
+  var s = info.status || '';
+  // challenge_required：sandbox challenge 流程跑完后的常见停留状态（不代表失败）
+  if (s === 'authenticate_successful' || s === 'authenticate_attempt_successful' || s === 'challenge_required') return true;
+  var e = info.enrolled || '';
+  if (e === 'N' || e === 'U' || e === 'B') return true;
+  return false;
+}
+```
+
+**生产环境注意：** 若 `liabilityShifted === false && status === 'challenge_required'`，风险由商户自行判断；sandbox 放行是为了让 demo 跑通完整流程。
+
+---
+
 ### 文件速查（Braintree 调试）
 
 ```
+Drop-in UI:
 修改 Drop-in 初始化  → src/public/js/braintree/server-sdk/dropin-ui.js（buildDropInOptions）
 修改 transaction 参数 → src/routes/braintree/server-sdk/dropin-ui.js（buildTransaction）
+修改页面 HTML        → src/views/braintree/server-sdk/dropin-ui.ejs
+
+Hosted Fields:
+修改字段/事件/3DS    → src/public/js/braintree/server-sdk/hosted-fields.js
+修改 transaction 参数 → src/routes/braintree/server-sdk/hosted-fields.js（buildTransaction）
+修改页面 HTML        → src/views/braintree/server-sdk/hosted-fields.ejs
+
+共用:
 修改工厂路由逻辑     → src/routes/braintree/server-sdk/_factory.js
 修改全局常量         → src/config/bt-constants.js
-修改页面 HTML        → src/views/braintree/server-sdk/dropin-ui.ejs
 ```

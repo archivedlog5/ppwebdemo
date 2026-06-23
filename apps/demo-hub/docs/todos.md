@@ -296,7 +296,12 @@
   - 3DS：checkbox 控制，create 时 `threeDSecure: true`，requestPaymentMethod 时传 threeDSecureParameters
   - 结果展示：状态行 + JSON 响应块（#response-data）
   - 成功后 Pay Now → New Payment 按钮切换，点击 teardown+recreate 回到选择界面
-- [ ] **Braintree server-sdk / Hosted Fields** — 待启动
+- [x] **Braintree server-sdk / Hosted Fields** — **2026-06-18 完成**
+  - 3 文件：`hosted-fields.js`（路由）、`hosted-fields.ejs`、`public/js/.../hosted-fields.js`
+  - 3 字段（card number/expiry/CVV）+ 8 事件全打印 + inspect probe
+  - 卡种 SVG 图标随 cardTypeChange 切换；Amex CVV label → CID，placeholder → 4 位
+  - 3DS 可选开关（verifyCard + liabilityShift 决策；`challenge_required` 沙盒放行）
+  - USD/EUR 双币种（BT-2）；New Payment reset 清空字段
 - [ ] Braintree GraphQL — 产品待定
 - [ ] Stripe stripe-js — 产品待定
 - [ ] Adyen Web Components — 产品待定
