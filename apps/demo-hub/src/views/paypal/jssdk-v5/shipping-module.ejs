@@ -11,21 +11,10 @@
     align-items: flex-end;
     margin-bottom: 12px;
   }
-  .sm-merchant-group,
-  .sm-decline-group {
+  .sm-merchant-group {
     display: flex;
     flex-direction: column;
     gap: 4px;
-  }
-  .sm-decline-select {
-    padding: 6px 10px;
-    border: 1px solid var(--border, #ddd);
-    border-radius: 6px;
-    background: var(--bg-card, #fff);
-    color: var(--text, #111);
-    font-size: 14px;
-    cursor: pointer;
-    min-width: 180px;
   }
   .sm-subscribe-row {
     display: flex;
@@ -93,29 +82,18 @@
       </label>
     </div>
 
-    <div class="sm-control-row">
-      <div class="sm-decline-group">
-        <label class="field-label" for="simulate-decline">Simulate decline</label>
-        <select id="simulate-decline" class="sm-decline-select" aria-label="Simulate decline scenario">
-          <option value="none">none</option>
-          <option value="COUNTRY_ERROR">COUNTRY_ERROR</option>
-          <option value="ZIP_ERROR">ZIP_ERROR</option>
-          <option value="STATE_ERROR">STATE_ERROR</option>
-          <option value="ADDRESS_ERROR">ADDRESS_ERROR</option>
-          <option value="METHOD_UNAVAILABLE">METHOD_UNAVAILABLE</option>
-          <option value="STORE_UNAVAILABLE">STORE_UNAVAILABLE</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="amount-error" id="amount-error" role="alert"></div>
+<div class="amount-error" id="amount-error" role="alert"></div>
     <span class="sandbox-mode-badge" style="display:inline-block;margin-bottom:14px">⚡ Sandbox Mode</span>
 
     <div class="sm-info-notice" role="note">
-      <strong>Address simulation tips (enter on the review page):</strong>
-      <ul style="margin:6px 0 0 16px;padding:0;">
-        <li>State <strong>NY</strong> — applies a $10 SUMMER_SALE discount to the order total (US merchant only)</li>
-        <li>State <strong>DC</strong> — triggers STATE_ERROR (address rejected by server)</li>
+      On the PayPal review page, select any shipping address and option. The server recalculates: item total + 5% tax + selected shipping cost.
+    </div>
+
+    <div class="sm-info-notice" style="background:#fff8e1;border-left-color:#f5a623;" role="note">
+      <strong>Test scenarios</strong> — use sandbox account <code>cwenup2@personal.com</code> / <code>2wsxCDE3</code>:
+      <ul style="margin:6px 0 0;padding-left:18px;line-height:1.7;">
+        <li><strong>DC address</strong> → server refuses with STATE_ERROR (422), shipping unavailable</li>
+        <li><strong>NY address + US merchant</strong> → $10 Summer Big Sale Discount applied automatically</li>
       </ul>
     </div>
 
@@ -131,8 +109,9 @@
 <script>
   window.DEMO = {
     urls: {
-      createOrder:  '/paypal/jssdk-v5/api/shipping-module/create-order',
-      captureOrder: '/paypal/jssdk-v5/api/shipping-module/capture-order',
+      createOrder:         '/paypal/jssdk-v5/api/shipping-module/create-order',
+      captureOrder:        '/paypal/jssdk-v5/api/shipping-module/capture-order',
+      patchPickupShipping: '/paypal/jssdk-v5/api/shipping-module/patch-pickup-shipping',
     },
     merchant: '<%= merchant %>',
     currency: '<%= currency %>',

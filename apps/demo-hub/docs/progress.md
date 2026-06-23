@@ -2,6 +2,64 @@
 
 ---
 
+## 2026-06-23 — Shipping Module 功能增强（JSSDK v5）
+
+### 根因修复
+
+- **`.env` `PUBLIC_BASE_URL`**：`demo.cwen5.com` → `pp.cwen5.com`。hostname 中间件会把 `/paypal/*` POST 302 重定向到 `pp.cwen5.com` 并丢失 body，导致所有 callback 静默失败（整个 demo 不工作的根因）。
+
+### 新增功能
+
+- **PICKUP_IN_STORE 选项**：OPTIONS 新增 `{ id:"4", label:"DR US Store", type:"PICKUP_IN_STORE", cost:0 }`
+- **`PATCH /api/shipping-module/patch-pickup-shipping`** 端点（第 5 个）：`onApprove` 时调用；GET order 确认 `purchase_units[0].shipping.options.find(o => o.selected).type === "PICKUP_IN_STORE"`，用 `op:"replace"` 覆写 `shipping/name`（S2S DR US Store）和 `shipping/address`（350 Fifth Avenue, New York NY 10118）
+- **DC 守卫**：`SHIPPING_ADDRESS` 事件且 area1/area2 为 DC → 422 STATE_ERROR（Rule 20：ADDRESS_ERROR 只匹配地址事件）
+- **NY $10 Summer Big Sale Discount**（US merchant only）：breakdown 加 `discount.breakdown[{discount_code:"SUMMER_SALE",description:"$10 off for summer sale"}]`；`valueR = fmt(itemR+taxR+shipR-10)`
+- **默认 merchant 改为 US**（GET 路由 query 默认值）
+- **UI 测试提示框**：黄色 notice，说明测试账号 `cwenup2@personal.com / 2wsxCDE3` + DC/NY 两个场景
+
+### 关键调试发现（见 debug-log.md）
+
+- GET order APPROVED 状态：shipping options 在 `purchase_units[0].shipping.options`，不是顶层 `shipping_options`
+- PATCH 时 `shipping/name` + `shipping/address` 在 APPROVED 状态已存在 → 必须 `op:"replace"`，用 `"add"` 报 INVALID_PATCH_OPERATION
+
+### 改动文件
+
+- `apps/demo-hub/.env`
+- `src/routes/paypal/jssdk-v5/shipping-module.js`
+- `src/views/paypal/jssdk-v5/shipping-module.ejs`
+- `src/public/js/paypal/jssdk-v5/shipping-module.js`
+
+---
+
+## 2026-06-18 — Braintree Hosted Fields demo 新增
+
+### 新增文件
+
+- `src/routes/braintree/server-sdk/hosted-fields.js`（工厂路由：clientTokenOptions + buildTransaction，无 paymentType 分支）
+- `src/views/braintree/server-sdk/hosted-fields.ejs`（3 字段表单 + window.DEMO 注入 + 4 个 SDK 脚本 + 本页 style）
+- `src/public/js/braintree/server-sdk/hosted-fields.js`（完整前端逻辑：client/hostedFields/dataCollector + 8 事件 + inspect + 卡种图标 + 3DS verifyCard + tokenize + sale）
+
+### 修改文件
+
+- `src/app.js`：在 dropin-ui 下新增 `app.use(btSdk, require('./routes/braintree/server-sdk/hosted-fields'))`
+
+### 关键实现
+
+- 8 个事件全部 `console.log('[hf-EVENT]')` 打印；`cardTypeChange`/`binAvailable` 额外 `inspect()`
+- 卡种 SVG 图标（visa/mastercard/amex/discover/jcb/diners-club/unionpay + neutral）随 `cardTypeChange` 切换
+- CVV label + placeholder 随 amex（4 位 CID）自适应（`setAttribute`）
+- 3DS 可选开关（`threeds-toggle`）；开启时 `verifyCard` + `liabilityShift` 决策；关闭时直接 `sendSale`
+- 币种切换走 reload（BT-2：GET clientTokenOptions 与 POST buildTransaction 使用同一 merchantAccountId）
+- `getState()` 全字段 isValid 控制 pay-btn disabled；tokenize 错误按错误码给中文文案
+- New Payment（reset）清空字段 + 恢复表单
+
+### 验证状态
+
+- GET 路由 + EJS 渲染：✅（curl 200，含 hf-number + clientToken）
+- 浏览器端测试：待人工验证（见 test-cases.md）
+
+---
+
 ## 2026-06-15 — Braintree Drop-in Apple Pay 参数补全 + billingContact 回传
 
 ### Apple Pay Drop-in 配置增强

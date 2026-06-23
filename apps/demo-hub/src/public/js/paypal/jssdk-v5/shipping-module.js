@@ -75,13 +75,11 @@
 
   function readControls() {
     var subscribeCb = document.getElementById('subscribe-options')
-    var declineSel  = document.getElementById('simulate-decline')
     return {
       amount:           getAmount(),
       currency:         getCurrency(),
       merchant:         (window.DEMO && window.DEMO.merchant) || 'cn',
       subscribeOptions: subscribeCb ? subscribeCb.checked : true,
-      decline:          declineSel  ? declineSel.value    : 'none',
     }
   }
 
@@ -151,11 +149,23 @@
 
       onApprove: function (data) {
         var merchant = readControls().merchant
-        return fetch(window.DEMO.urls.captureOrder, {
+        // capture 前先 PATCH：若选中 PICKUP_IN_STORE 则写入门店名称和地址
+        return fetch(window.DEMO.urls.patchPickupShipping, {
           method:  'POST',
           headers: { 'Content-Type': 'application/json' },
           body:    JSON.stringify({ orderID: data.orderID, merchant: merchant }),
         })
+          .then(function (r) { return r.json() })
+          .then(function (patchResult) {
+            console.log('[shipping-module] patch-pickup-shipping:', JSON.stringify(patchResult))
+          })
+          .then(function () {
+            return fetch(window.DEMO.urls.captureOrder, {
+              method:  'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body:    JSON.stringify({ orderID: data.orderID, merchant: merchant }),
+            })
+          })
           .then(function (r) { return r.json() })
           .then(function (order) {
             console.log('[shipping-module] capture response:', JSON.stringify(order))
