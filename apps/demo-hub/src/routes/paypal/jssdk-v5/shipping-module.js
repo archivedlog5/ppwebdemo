@@ -4,6 +4,7 @@ const { getProduct, getProviderProducts } = require("../../../config/products");
 const {
   getCNToken,
   getUSToken,
+  getFRToken,
   API,
   getHeaders,
 } = require("../../../config/paypal");
@@ -22,7 +23,8 @@ const OPTIONS = [
   { id: "1", label: "Free Shipping", type: "SHIPPING", cost: 0 },
   { id: "2", label: "USPS Priority Shipping", type: "SHIPPING", cost: 7 },
   { id: "3", label: "1-Day Shipping", type: "SHIPPING", cost: 10 },
-  { id: "4", label: "DR US Store", type: "PICKUP_IN_STORE", cost: 0 },
+  { id: "4", label: "DR Local Store", type: "PICKUP_IN_STORE", cost: 0 },
+  { id: "5", label: "DR Local Store 2", type: "PICKUP_IN_STORE", cost: 0 },
 ];
 
 // cart 信息内嵌 callback_url query（无状态，文档推荐）
@@ -41,16 +43,19 @@ const router = Router();
 
 // ── GET /shipping-module ──────────────────────────────────────────────
 router.get(`/${PRODUCT_KEY}`, (req, res) => {
-  const merchant = req.query.merchant === "cn" ? "cn" : "us";
+  const m = req.query.merchant;
+  const merchant = m === "cn" ? "cn" : m === "fr" ? "fr" : "us";
   const product = getProduct(PROVIDER, SDK_VERSION, PRODUCT_KEY);
   const currency = resolveCurrency(req.query.currency);
   const amount = req.query.amount || C.DEFAULT_AMOUNT;
   const clientId =
     merchant === "us"
       ? process.env.PAYPAL_US_CLIENT_ID
-      : process.env.PAYPAL_CN_CLIENT_ID;
+      : merchant === "fr"
+        ? process.env.PAYPAL_FR_CLIENT_ID
+        : process.env.PAYPAL_CN_CLIENT_ID;
 
-  // 两个商户均加 buyer-country=US：CN 让沙盒美国买家账号登录，US 让买家可选 US 地址
+  // 三个商户均加 buyer-country=US，沙盒美国买家账号通用
   const sdkUrl = `https://www.paypal.com/sdk/js?client-id=${clientId}&components=buttons&buyer-country=US&currency=${currency}`;
 
   res.render(`paypal/jssdk-v5/${PRODUCT_KEY}`, {
@@ -86,7 +91,12 @@ router.post(`/api/${PRODUCT_KEY}/create-order`, async (req, res) => {
     const itemTotal = zd
       ? String(Math.round(parseFloat(amount)))
       : parseFloat(amount).toFixed(2);
-    const token = merchant === "us" ? await getUSToken() : await getCNToken();
+    const token =
+      merchant === "us"
+        ? await getUSToken()
+        : merchant === "fr"
+          ? await getFRToken()
+          : await getCNToken();
 
     const body = {
       intent: C.INTENT.CAPTURE,
@@ -304,7 +314,12 @@ router.post(`/api/${PRODUCT_KEY}/patch-pickup-shipping`, async (req, res) => {
     const { orderID, merchant } = req.body;
     if (!orderID) return res.status(400).json({ error: "orderID required" });
 
-    const token = merchant === "us" ? await getUSToken() : await getCNToken();
+    const token =
+      merchant === "us"
+        ? await getUSToken()
+        : merchant === "fr"
+          ? await getFRToken()
+          : await getCNToken();
 
     // GET order 确认当前选中的 shipping option 类型
     const gr = await fetch(`${API}/v2/checkout/orders/${orderID}`, {
@@ -408,7 +423,12 @@ router.post(`/api/${PRODUCT_KEY}/capture-order`, async (req, res) => {
     const { orderID, merchant } = req.body;
     if (!orderID) return res.status(400).json({ error: "orderID required" });
 
-    const token = merchant === "us" ? await getUSToken() : await getCNToken();
+    const token =
+      merchant === "us"
+        ? await getUSToken()
+        : merchant === "fr"
+          ? await getFRToken()
+          : await getCNToken();
     const r = await fetch(`${API}/v2/checkout/orders/${orderID}/capture`, {
       method: "POST",
       headers: getHeaders(token),

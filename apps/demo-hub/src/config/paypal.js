@@ -3,7 +3,7 @@ const fetch = require("node-fetch");
 const API = process.env.PAYPAL_API_BASE || "https://api-m.sandbox.paypal.com";
 
 // Token cache: { accessToken, expiresAt }
-const _cache = { cn: null, us: null };
+const _cache = { cn: null, us: null, fr: null };
 
 async function _fetchToken(clientId, clientSecret) {
   const res = await fetch(`${API}/v1/oauth2/token`, {
@@ -45,6 +45,16 @@ async function getUSToken() {
     );
   }
   return _cache.us.accessToken;
+}
+
+async function getFRToken() {
+  if (!_cache.fr || Date.now() > _cache.fr.expiresAt) {
+    _cache.fr = await _fetchToken(
+      process.env.PAYPAL_FR_CLIENT_ID,
+      process.env.PAYPAL_FR_CLIENT_SECRET,
+    );
+  }
+  return _cache.fr.accessToken;
 }
 
 /**
@@ -101,4 +111,4 @@ function getHeaders(token, extra = {}) {
   };
 }
 
-module.exports = { getCNToken, getUSToken, getUSClientToken, API, getHeaders };
+module.exports = { getCNToken, getUSToken, getFRToken, getUSClientToken, API, getHeaders };
