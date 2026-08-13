@@ -18,7 +18,7 @@ const DEFAULT_AMOUNT = '10.00'
 /**
  * @param {string}   config.productKey
  * @param {string}   config.view              EJS path, e.g. 'braintree/server-sdk/dropin-ui'
- * @param {function} config.buildTransaction  (nonce, amount, extra) => braintree sale params
+ * @param {function} config.buildTransaction  (nonce, amount, extra) => braintree sale params (sync or async)
  * @param {string}   [config.region]          Braintree account region, default 'us'
  * @param {object}   [config.extraVars]       Additional vars injected into EJS render
  */
@@ -56,7 +56,8 @@ function createBraintreeRoute({ productKey, view, buildTransaction, region = 'us
       if (!nonce) return res.status(400).json({ error: 'nonce required' })
       const amt = parseFloat(amount) > 0 ? parseFloat(amount).toFixed(2) : DEFAULT_AMOUNT
       const gateway = getGateway(region)
-      const result = await gateway.transaction.sale(buildTransaction(nonce, amt, extra))
+      const params = await buildTransaction(nonce, amt, extra)
+      const result = await gateway.transaction.sale(params)
       if (!result.success) {
         return res.status(400).json({ error: result.message })
       }

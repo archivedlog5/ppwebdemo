@@ -104,6 +104,7 @@ app.use(v6, require('./routes/paypal/jssdk-v6/vault-acdc-with-purchase'))
 const btSdk = '/braintree/server-sdk'
 app.use(btSdk, require('./routes/braintree/server-sdk/dropin-ui'))
 app.use(btSdk, require('./routes/braintree/server-sdk/hosted-fields'))
+app.use(btSdk, require('./routes/braintree/server-sdk/dropin-vault-with-purchase'))
 
 app.use((req, res) => res.status(404).send("Route not found"));
 

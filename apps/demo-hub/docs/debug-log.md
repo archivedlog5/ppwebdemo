@@ -2,6 +2,26 @@
 
 ---
 
+## 2026-07-24 — dropin-vault-with-purchase — "Customer ID has already been taken"
+
+**现象：** PayPal（以及重复提交同一 Customer ID 后缀的任何支付方式）报错 `✗ Customer ID has already been taken.`。
+
+**根因：** `buildTransaction` 无条件用 `customer: { id: customerId, ... }` 走"新建 Customer"模式（`braintree-transaction-sale-node.md` 的 "New customer with new payment method"）。当用户没改后缀输入框（默认值 `00001`）或重复用了同一个后缀时，Braintree 里该 Customer ID 已存在，`customer:{id}` 会尝试**再建一个同 ID 的 Customer**，Braintree 校验拒绝并抛出该错误——即便 `storeInVaultOnSuccess: true` 逻辑本身没问题。
+
+**修复：** `buildTransaction` 改为 `async`，先 `gateway.customer.find(customerId)` 探测该 Customer 是否已存在：
+- 已存在 → 改用 `customerId: customerId`（顶层字符串，"New payment method for existing customer" 模式），只挂新支付方式，不再传 `customer:{id}`
+- 不存在 → 沿用原来的 `customer:{id, firstName, ...}`（新建 Customer + 新支付方式）
+
+`_factory.js` 的 POST handler 相应改为 `await buildTransaction(...)`（原本是同步调用），对已有的同步 `buildTransaction`（`dropin-ui.js`/`hosted-fields.js`）向后兼容（`await` 非 Promise 值等价于直接取值，无副作用）。
+
+PayPal/Apple Pay 联系方式覆盖逻辑（BT-5/BT-6）里所有 `params.customer.xxx` 写入都加了 `if (params.customer)` 守卫——因为 existing-customer 分支下 `params.customer` 不存在（用的是 `params.customerId` 字符串）。
+
+**影响文件：**
+- `src/routes/braintree/server-sdk/dropin-vault-with-purchase.js`
+- `src/routes/braintree/server-sdk/_factory.js`
+
+---
+
 ## 2026-06-23 — Shipping Module — 三个 Bug 根因与修复
 
 ### Bug 1：整个 demo 不工作（PayPal callback 静默失败）
