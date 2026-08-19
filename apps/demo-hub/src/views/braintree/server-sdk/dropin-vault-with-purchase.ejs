@@ -10,6 +10,19 @@
     <p>Drop-in UI — vault a new customer's payment method while completing a purchase</p>
   </div>
 
+  <div class="deprecation-banner">
+    <span class="deprecation-banner-icon">⚠️</span>
+    <div class="deprecation-banner-text">
+      <strong>The Braintree Drop-in SDK is deprecated (Sep 1, 2026).</strong>
+      Payments work until Sep 1, 2027.
+      <a href="https://developer.paypal.com/braintree/docs/guides/client-sdk/setup/javascript/v3/" target="_blank" rel="noopener noreferrer">Migrate to the Braintree JavaScript SDK v3 →</a>
+      <br />
+      See the component demos:
+      <a href="/braintree/server-sdk/hosted-fields">Hosted Fields</a> ·
+      <a href="/braintree/server-sdk/braintree-paypal">PayPal</a>
+    </div>
+  </div>
+
   <div class="sandbox-card">
     <div class="amount-row">
       <div class="currency-group">
@@ -66,6 +79,37 @@
 <style>
   /* ── Drop-in 标题占位元素（translations 清空文字后仍保留空白） ─────── */
   .braintree-placeholder { display: none; }
+
+  /* ── Drop-in 废弃横幅 ──────────────────────────────────────────────── */
+  .deprecation-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .deprecation-banner-icon {
+    flex-shrink: 0;
+    line-height: 1.5;
+  }
+  .deprecation-banner-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .deprecation-banner-text strong {
+    color: var(--fg, #e2e8f0);
+  }
+  .deprecation-banner-text a {
+    color: #f59e0b;
+    text-decoration: underline;
+  }
+  .deprecation-banner-text a:hover {
+    color: #fbbf24;
+  }
 
   /* ── Customer ID 输入框（固定前缀 + 可编辑后缀） ────────────────────── */
   .customer-id-input-wrapper {

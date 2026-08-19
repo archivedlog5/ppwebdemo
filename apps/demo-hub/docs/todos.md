@@ -1,6 +1,6 @@
 # demo-hub — Todos
 
-最后更新：2026-06-10（首页视觉层级重构设计）
+最后更新：2026-08-19（Braintree Drop-in 废弃横幅完成，B1 PayPal 组件 demo 待做）
 
 ---
 
@@ -302,6 +302,25 @@
   - 卡种 SVG 图标随 cardTypeChange 切换；Amex CVV label → CID，placeholder → 4 位
   - 3DS 可选开关（verifyCard + liabilityShift 决策；`challenge_required` 沙盒放行）
   - USD/EUR 双币种（BT-2）；New Payment reset 清空字段
+- [x] **Braintree Drop-in 废弃横幅** — **2026-08-19 完成**（Part A，方向 1）
+  - 背景：Braintree 官方通知 Drop-in SDK 2026-09-01 废弃、2027-09-01 不再支持，建议迁移到 braintree-web v3
+  - 计划：`docs/plans/braintree/2026-08-19-plan-btjs-migration-v1.md`（已过 `/plan-eng-review`，scope 收窄为 Part A + B1）
+  - `dropin-ui.ejs` + `dropin-vault-with-purchase.ejs` 顶部加 `.deprecation-banner`（琥珀色系）：死线文案 + 官方 v3 迁移链接 + 站内组件 demo 链接（Hosted Fields · PayPal）
+  - 收款流程不受影响（横幅纯展示）
+  - PayPal 站内链接指向 `/braintree/server-sdk/braintree-paypal`（B1 完成前会 404，符合预期）
+- [ ] **Braintree braintree-web v3 组件 demo（B1 PayPal）** — 下一步要做
+  - 计划：`docs/plans/braintree/2026-08-19-plan-btjs-migration-v1.md` Part B1 + `## GSTACK REVIEW REPORT` 的 Implementation Tasks
+  - 路由 `routes/braintree/server-sdk/braintree-paypal.js`（`PayPalAccount` 分支 + BT-6 买家联系方式覆盖）
+  - 视图 `braintree-paypal.ejs`（`client` + `paypal-checkout` + `data-collector`；**不硬编 PayPal JS SDK script**，由 `loadPayPalSDK()` 动态加载）
+  - 前端 `public/js/braintree/server-sdk/braintree-paypal.js`（`paypalCheckout.create` → `loadPayPalSDK` → `paypal.Buttons`；埋 `inspect()`；UI 辅助函数自拷一份，不抽共享文件）
+  - 探针实测 `tokenizePayment` payload 结构，校正 BT-6 映射后记入 `docs/debug-log.md`
+  - `app.js` 挂载 + Supabase 插 1 行 + DESIGN.md 色值检查 + `routes/braintree/CLAUDE.md` 更新 BT-3/BT-6 注记 + `docs/test-cases.md` 补用例
+  - 芬兰合规微调（Part D）：Drop-in `paymentOptionPriority` 里 `paypalCredit` 移到非信用类之后
+- [ ] **Braintree braintree-web v3 组件 demo（B2/B3/B4，后续独立 follow-up）** — 本轮不做
+  - B2 Venmo：`braintree.venmo.create` + 自建按钮；BT-7 `descriptor.name` ≤22 字符
+  - B3 Apple Pay：`braintree.applePay.create` + 自建 `ApplePaySession`；`applePaySessionVersion` 改由 `new ApplePaySession(version)` 控制（组件版不再是 create 参数，BT-4 需重写）；域名需 `bt.cwen5.com`
+  - B4 Google Pay：`braintree.googlePayment.create` + Google `paymentsClient`
+  - 理由（2026-08-19 `/plan-eng-review` Step 0）：Apple Pay / Google Pay 依赖真实设备与域名环境，实测成本高；拆成独立 issue 逐个做，避免一次性 ~14 文件的大改
 - [ ] Braintree GraphQL — 产品待定
 - [ ] Stripe stripe-js — 产品待定
 - [ ] Adyen Web Components — 产品待定
