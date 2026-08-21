@@ -190,3 +190,41 @@
 | P3 | 取消付款 | ⬜ |
 | P4 | Custom Trigger Button 触发付款 | ⬜ |
 | P5 | redirect 模式（presentation mode 切换） | ⬜ |
+
+---
+
+## Braintree Drop-in Vault — No Purchase（2026-08-20）
+
+> 路由：`/braintree/server-sdk/dropin-vault-without-purchase` · API：`POST .../api/dropin-vault-without-purchase/vault` · SDK：Drop-in 1.46.1 · 需 Sandbox 账号
+> 特性：**不下单**，仅把支付方式存入 Vault；卡类走 `verifyCard`。Customer ID = `demo-cust-` + 后缀（默认 `00001`）。
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| VNP1 | GET 渲染 | `curl http://localhost:3000/braintree/server-sdk/dropin-vault-without-purchase` | 200，含 `clientToken`；页面**无金额输入框**，保留币种选择器 | ⬜ |
+| VNP2 | Drop-in 渲染 | 浏览器打开页面 | Drop-in 列出 card / PayPal / Venmo / Apple Pay / Google Pay（按 priority）；主按钮 "Vault Payment Method" | ⬜ |
+| VNP3 | 新客户 + 信用卡验证成功 | 后缀填新值（如 `90001`），卡 `4111 1111 1111 1111`，3DS 关，点 Vault | `✓ Vaulted · token: … · verified · CVV/AVS · customer: demo-cust-90001 · CreditCard`；后端先 `customer.create` 再 `paymentMethod.create` | ✅（2026-08-20 实测：`demo-cust-00002` + MasterCard `520000...2151`，`verification.status=verified`，token/CVV/AVS 均返回）|
+| VNP4 | 卡验证失败不入库 | 用 processor-declined 测试卡（如 `4000111111111115`）→ Vault | `✗ Card verification failed · processor_declined · <code> <text>（未入库）`；`paymentMethod.create` result.success=false，无 token | ⬜ |
+| VNP5 | 已存客户二次 vault（find-first）| 用 VNP3 已建的后缀 `90001` 再 vault 另一张卡 | 走 `customer.find` 命中 → 直接 `paymentMethod.create`，**不报 "ID already taken"**；返回新 token | ⬜ |
+| VNP6 | verifyCard 结果字段 | 任意卡类成功 vault | `#response-data` 展示 `verification`：`status` / `processorResponseCode` / `processorResponseText` / `cvvResponseCode` / `avs*` | ✅（2026-08-20 实测，字段齐全，`result.paymentMethod.verification` 和顶层 `verification` 都有值）|
+| VNP7 | PayPal vault（flow:'vault'）| 选 PayPal → 登录沙盒账号授权 | 入库成功，`paymentType=PayPalAccount`，**无 verification**；banner 显示 token + type | ⬜ |
+| VNP8 | Venmo vault | 选 Venmo → 授权 | 入库成功，`paymentType=VenmoAccount`，无 verification（服务端用 nonce 建支付方式，BT 参考文档确认 Venmo 用客户 token 不自动 vault）| ⬜ |
+| VNP9 | Apple Pay vault（F1）| Safari + 沙盒钱包卡，选 Apple Pay | 钱包 sheet 用 `type:'pending'` + `VERIFICATION_AMOUNT`（探针试 `'0.00'`）渲染；billingContact 映射到 billingAddress；`verifyCard` 生效；**确认 DPAN 设备令牌能否 vault**，成功则入库、失败记 debug-log | ⬜ |
+| VNP10 | Google Pay vault — Google 账户卡（F2）| Chrome + Google 账户卡（PAN_ONLY），选 Google Pay | 入库成功（可用于未来交易 + recurring）；确认 `AndroidPayCard` 是否接受 `verifyCard`，结论记 debug-log | ⬜ |
+| VNP11 | Google Pay vault — 设备卡（F2）| Chrome + Android 设备卡（CRYPTOGRAM_3DS），选 Google Pay | 入库成功（**仅**用于 recurring/MIT）；`allowedAuthMethods` 含两类故设备卡也能进流程 | ⬜ |
+| VNP12 | PayPal-via-GPay 不可 vault（F2）| Google Pay sheet 内选 PayPal（Google Pay account）| **vault 失败** → 显示友好错误、不入库；结论记 debug-log | ⬜ |
+| VNP13 | 3DS + Google Pay（F4）| 开 3DS toggle，选 Google Pay 完成 | 走 3DS 验证**不报错**（之前 drop-in demo 已实测 Google Pay 3DS 可行）；vault 成功 | ⬜ |
+| VNP14 | 3DS + Apple Pay（F4）| 开 3DS toggle，选 Apple Pay 完成 | **不报错**（钱包内部跳过 3DS）；vault 正常 | ⬜ |
+| VNP15 | 3DS + 信用卡 | 开 3DS toggle，卡 `5200000000002151` | challenge 弹窗 → 通过 → vault 成功；`requestPaymentMethod` 的 `threeDSecure.amount = VERIFICATION_AMOUNT` | ⬜ |
+| VNP16 | 币种切换（BT-2）| 切 EUR（reload）→ 同卡 vault | 成功；`clientToken.generate` 与 `paymentMethod.create` 的 `verificationMerchantAccountId` 均用 EUR MAID | ⬜ |
+| VNP17 | 缺 nonce 保护 | `curl POST .../vault` body 无 nonce | 400，错误提示，不调 Braintree | ⬜ |
+| VNP18 | clientToken 不带 customerId（F5）| 用已 vault 客户后缀重新进页面 | Drop-in **不显示**该客户已存方式（始终全新录入）——符合本 demo 目的，不是 bug | ⬜ |
+| VNP19 | Vault Another（reset）| 成功后点 "Vault Another" | 表单恢复，可再次录入；主按钮重现 | ⬜ |
+| VNP20 | 探针输出 | DevTools Console 全流程 | 见 `[dropin-vault-noP-PROBE]`：instance / requestPaymentMethod payload / vault result / verification | ⬜ |
+
+### 验收备注
+
+- VNP3–VNP6 为核心路径（新客户建档 + 卡验证 + 结果展示），必须先过。
+- VNP9–VNP12 为 **Apple/Google Pay 无购买 vault 探针项**（F1/F2）：官方文档确认两者卡类**都能 vault**，但语义是「为未来 MIT/recurring 存卡」；**PayPal-via-GPay 完全不能 vault**。sandbox 若任一报错，记入 `debug-log.md`，不视为阻塞。
+- VNP13–VNP14（F4）：3DS 对 card 和 Google Pay 生效，Apple Pay 内部跳过——三种场景均不应报错。
+- 验证失败对象位置以实测为准（`result.paymentMethod.verification` vs `result.verification`），前端两处都取（设计文档风险 7）。
+- 探针结论定型后统一写入 `docs/debug-log.md`，探针代码保留。

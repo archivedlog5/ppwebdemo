@@ -2,6 +2,43 @@
 
 ---
 
+## 2026-08-21 — Braintree Drop-in Vault（No Purchase）demo 新增
+
+新增 `braintree/server-sdk/dropin-vault-without-purchase`：Drop-in UI 收集支付方式，点击后**不下单**，服务端直接把支付方式存入 Vault；卡类（信用卡/Apple Pay/Google Pay）走 `verifyCard` 卡验证。基线是 `dropin-vault-with-purchase`，去金额、去 `transaction.sale`、改 `paymentMethod.create`。
+
+### 关键决策
+
+- 不用 `_factory.js`（只支持 `transaction.sale`），写自定义 `Router()` 路由（GET + `POST /api/.../vault`）
+- find-first 客户处理：`customer.find` 命中直接挂支付方式；未命中先 `customer.create`（不带 nonce）。`verifyCard` 统一放 `paymentMethod.create` 顶层 `options`，两条分支逻辑一致
+- `verifyCard` 仅对 `['CreditCard','ApplePayCard','AndroidPayCard']` 传 `true`
+- 无金额 UI，内部常量 `VERIFICATION_AMOUNT='1.00'` 只喂给钱包 sheet 渲染和 3DS，不展示给用户
+- PayPal 用 `flow:'vault'`，去掉 `paypalCredit`（Credit 仅限 checkout 流程）
+- clientToken 生成时不带 `customerId`（F5）：Drop-in 每次都全新录入，不回显已存支付方式——这是 demo 目的，非 bug
+- 3DS 对 card + Google Pay 生效，Apple Pay 钱包内部跳过，无需代码特判
+
+### 新增文件
+
+- `src/routes/braintree/server-sdk/dropin-vault-without-purchase.js`（自定义路由：GET 渲染 + POST vault）
+- `src/views/braintree/server-sdk/dropin-vault-without-purchase.ejs`
+- `src/public/js/braintree/server-sdk/dropin-vault-without-purchase.js`（`[dropin-vault-noP-PROBE]` 探针前缀）
+
+### 改动文件
+
+- `src/app.js`（挂载新路由）
+- `docs/test-cases.md`（新增 VNP1–20 段）
+- `docs/debug-log.md`（记录待实测探针清单，见下条）
+
+### 待办（未完成，需要浏览器/sandbox 环境）
+
+- 执行 Supabase SQL 插入 `demohub.products` 新行（sort_order=4），重启 demo-hub 后首页才会出现该产品卡片：
+  ```sql
+  INSERT INTO demohub.products (provider, sdk_version, product_key, display_name, description, enabled, sort_order)
+  VALUES ('braintree', 'server-sdk', 'dropin-vault-without-purchase', 'Drop-in Vault (No Purchase)', 'Vault a new customer''s payment method with card verification — no purchase', true, 4);
+  ```
+- 按 `docs/test-cases.md` VNP1–20 跑真实 sandbox 测试（Apple Pay / Google Pay / 3DS 均需实机或已配置的浏览器环境），结论回填 `docs/debug-log.md` 对应条目并勾选 test-cases
+
+---
+
 ## 2026-06-23 — Shipping Module 功能增强（JSSDK v5）
 
 ### 根因修复

@@ -2,6 +2,26 @@
 
 ---
 
+## 2026-08-21 — dropin-vault-without-purchase — 待实测探针清单（未验证）
+
+**状态：** 代码已实现（route/EJS/前端 JS），尚未做 Braintree sandbox 真实浏览器测试。以下结论**未经实测确认**，需要能操作浏览器/Apple Pay/Google Pay 设备的人跑一遍 test-cases.md 的 VNP9–14，再回填本条：
+
+| 项 | 待确认内容 |
+|---|---|
+| F1 — Apple Pay DPAN vault | sandbox 里 `verifyCard:true` 对 Apple Pay 是否生效、能否正常 vault |
+| F2 — Google Pay 卡类 | `allowedAuthMethods:['PAN_ONLY','CRYPTOGRAM_3DS']` 两种卡是否都能 vault；PayPal-via-GPay 是否如预期报错且不入库 |
+| `AndroidPayCard` + verifyCard | 是否被 Braintree 接受（官方文档未覆盖此组合） |
+| 钱包 sheet 金额渲染 | Apple Pay `total:{amount:'1.00', type:'pending'}` 能否正常显示（未验证 `'0.00'` 是否可行，直接用了 `'1.00'`） |
+| verification 挂载位置 | 失败时 `result.verification` vs `result.paymentMethod.verification` 两处都在代码里取了，需确认哪个实际有值 |
+| F4 — 3DS + Google Pay / Apple Pay | Google Pay 走 3DS 验证是否报错（预期不报错，之前 with-purchase demo 已实测过一次）；Apple Pay 钱包内部跳过 3DS 是否确实不报错 |
+
+**涉及文件：**
+- `src/routes/braintree/server-sdk/dropin-vault-without-purchase.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-without-purchase.js`
+- `src/views/braintree/server-sdk/dropin-vault-without-purchase.ejs`
+
+---
+
 ## 2026-07-24 — dropin-vault-with-purchase — "Customer ID has already been taken"
 
 **现象：** PayPal（以及重复提交同一 Customer ID 后缀的任何支付方式）报错 `✗ Customer ID has already been taken.`。
