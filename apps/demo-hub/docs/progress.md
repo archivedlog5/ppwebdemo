@@ -2,6 +2,59 @@
 
 ---
 
+## 2026-08-21 — dropin-vault-return-buyer — 补齐 PayPal 收货地址传递
+
+用户核对时发现 return-buyer 前端 JS 缺了 `dropin-vault-with-purchase.js` 里的 `shippingAddressOverride`（PayPal Drop-in 配置项），导致 PayPal checkout 收不到收货地址。补齐：
+- 新增 `SHIPPING_*` 地址常量（street/extended/locality/region/postalCode/countryCode + firstName/lastName），与 with-purchase 一致
+- `paypalConfig` 加 `shippingAddressOverride`（复用 `SHIPPING_*` + `BILLING_PHONE`）
+
+后端 `transaction.sale` 的 `billing`/`shipping` 字段本来就无条件传给 Braintree（对所有 payment type 都生效，PayPal 也不例外），不需要改；差异只在前端 Drop-in 的 PayPal 配置上。未加未使用的 `BILLING_EMAIL`/`BILLING_STREET_ADDRESS` 等常量（return-buyer v1 无 3DS，这些字段在 with-purchase 里只用于 3DS `billingAddress`，本 demo 用不上）。
+
+**改动文件：** `src/public/js/braintree/server-sdk/dropin-vault-return-buyer.js`
+
+---
+
+## 2026-08-21 — Braintree Drop-in Vault（Return Buyer）demo 新增
+
+新增 `braintree/server-sdk/dropin-vault-return-buyer`：演示回头买家用已存支付方式再次购买。`clientToken.generate` 带 `customerId` → Drop-in 显示该客户已 vault 的支付方式，选中或新增后走真实 `transaction.sale`（`storeInVaultOnSuccess:true`）。基线是 `dropin-vault-with-purchase`（transaction 参数构造几乎照搬），路由结构参考 `dropin-vault-without-purchase`（自定义 Router，不用 `_factory.js`）。
+
+需求/设计/计划/handover 文档见 `docs/req/braintree/2026-08-21-req-dropin-vault-return-buyer.md`、`docs/design/braintree/2026-08-21-design-{be,fe}-dropin-vault-return-buyer.md`、`docs/plans/braintree/2026-08-21-plan-dropin-vault-return-buyer-v1.md`、`docs/handover/braintree/2026-08-21-handover-dropin-vault-return-buyer.md`（Opus 写文档、Sonnet 实现代码的交接记录）。
+
+### 关键决策
+
+- 不用 `_factory.js`：`clientTokenOptions` 是同步回调，无法做 async `customer.find()` + 降级；改用自定义 `Router()`（GET + `POST /api/.../transaction`）
+- GET 是唯一新逻辑：find-first（`customer.find(customerId)`）→ 存在则 token 带 `customerId`（`savedMethodsAvailable=true`），不存在则 token 不带 + 页面显示空状态提示条（`savedMethodsAvailable=false`），避免 `clientToken.generate({customerId})` 对不存在的 customerId 抛错导致整页 500
+- **Customer ID / 币种变更必须 reload 页面**（不是只在 POST 用）——这是与 `dropin-vault-with-purchase` 的最大差异，token 需要带新 customerId/merchantAccountId 重新生成
+- POST transaction 逻辑几乎照搬 `dropin-vault-with-purchase` 的 `buildTransaction`（customerExists 分支、billing/shipping/lineItems/descriptor、`storeInVaultOnSuccess:true`、PayPal BT-6 / Apple Pay BT-5 / Venmo BT-7 分支），`orderId` 前缀改 `DEMO-BT-RETURN-`
+- 自举闭环：customerId 不存在时新增方式下单 → `customer:{id}` 创建客户 + vault → 下次同一 customerId reload 即进入 saved 分支
+- v1 无 3DS（用户明确延后）→ Drop-in `card.vaultCard` 恢复默认（不再 `false`），依赖服务端 `storeInVaultOnSuccess` 兜底；探针待确认是否与客户端自动 vault 重复入库
+- Vault Manager 延后（用户明确延后）
+- 结果文案区分 saved/new：读取 `payload.vaulted`（**待探针确认此字段是否真实存在**）
+
+### 新增文件
+
+- `src/routes/braintree/server-sdk/dropin-vault-return-buyer.js`（自定义路由：GET find-first + POST transaction）
+- `src/views/braintree/server-sdk/dropin-vault-return-buyer.ejs`
+- `src/public/js/braintree/server-sdk/dropin-vault-return-buyer.js`（`[dropin-vault-return-PROBE]` 探针前缀）
+
+### 改动文件
+
+- `src/app.js`（挂载新路由，`dropin-vault-without-purchase` 之后）
+- `docs/test-cases.md`（新增 RB1–N 段）
+- `docs/debug-log.md`（记录待实测探针清单）
+- `docs/todos.md`
+
+### 待办（未完成，需要浏览器/sandbox 环境）
+
+- 执行 Supabase SQL 插入 `demohub.products` 新行（sort_order=5），重启 demo-hub 后首页才会出现该产品卡片：
+  ```sql
+  INSERT INTO demohub.products (provider, sdk_version, product_key, display_name, description, enabled, sort_order)
+  VALUES ('braintree', 'server-sdk', 'dropin-vault-return-buyer', 'Drop-in Vault (Return Buyer)', 'Returning customer pays again using a saved payment method (client token with customerId)', true, 5);
+  ```
+- 按 `docs/test-cases.md` RB 段跑真实 sandbox 测试（已存卡回显、空状态降级、自举闭环、`payload.vaulted` 字段、重复 vault 风险、PayPal/Venmo/Apple Pay/Google Pay 各支付方式），结论回填 `docs/debug-log.md`
+
+---
+
 ## 2026-08-21 — Braintree Drop-in Vault（No Purchase）demo 新增
 
 新增 `braintree/server-sdk/dropin-vault-without-purchase`：Drop-in UI 收集支付方式，点击后**不下单**，服务端直接把支付方式存入 Vault；卡类（信用卡/Apple Pay/Google Pay）走 `verifyCard` 卡验证。基线是 `dropin-vault-with-purchase`，去金额、去 `transaction.sale`、改 `paymentMethod.create`。

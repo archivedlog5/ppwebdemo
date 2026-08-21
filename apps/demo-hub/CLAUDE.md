@@ -63,6 +63,8 @@ apps/demo-hub/
 │   ├── plans/                   # 实现计划（按 provider 分子目录）
 │   │   ├── paypal/              # PayPal 相关计划
 │   │   └── braintree/           # Braintree 相关计划
+│   ├── handover/                # 跨会话/跨模型交接文档（按 provider 分子目录）
+│   │   └── braintree/          # <provider>/YYYY-MM-DD-handover-<topic>.md
 │   ├── todos.md                 # 任务清单
 │   ├── context.md               # App 目标与关键决策
 │   ├── progress.md              # 进度日志

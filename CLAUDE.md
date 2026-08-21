@@ -163,6 +163,18 @@ docs/plans/YYYY-MM-DD-plan-<topic>-v<n>.md
 
 示例：`docs/plans/2026-05-15-plan-demo-hub-v1.md`
 
+### 交接文档（Handover）
+
+跨会话/跨模型交接文档统一放入 `docs/handover/` 文件夹（按 provider 分子目录），**不放在 `docs/plans/` 里**：
+
+```
+docs/handover/<provider>/YYYY-MM-DD-handover-<topic>.md
+```
+
+示例：`apps/demo-hub/docs/handover/braintree/2026-08-21-handover-dropin-vault-return-buyer.md`
+
+用途：当前会话（如 Opus 只写 markdown）把「已定决策 + 易错点 + 探针待确认项 + 验收步骤」交接给下一个执行会话（如 Sonnet 写代码）。
+
 ### 固定文档（每个 app 必备）
 
 | 文件                 | 用途                           |

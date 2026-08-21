@@ -2,6 +2,33 @@
 
 ---
 
+## Braintree Drop-in Vault — Return Buyer（2026-08-21）
+
+> 路由：`/braintree/server-sdk/dropin-vault-return-buyer` · 默认 Customer ID：`demo-cust-00001` · 需 Sandbox 账号
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| RB1 | 空状态降级 | 用一个从未 vault 过的 Customer ID 后缀（如 `99999`）访问 | 不报 500；显示空状态提示条；`savedMethodsAvailable=false` | ✅ |
+| RB2 | 已存客户回显 | 先用 `dropin-vault-with-purchase` 给 `demo-cust-00001` vault 一张卡（`4111 1111 1111 1111`），再访问本 demo | Drop-in 顶部显示该卡；Pay 按钮初始可点；无空状态提示条 | ✅（经 RB5 自举闭环等效验证）|
+| RB3 | 使用已存方式付款 | 接 RB2，选中已存卡 → Pay | ✓ 扣款成功；文案含「used saved method」；`payload.vaulted` 探针打印其值 | ✅（`payload.vaulted === true` 已确认，见 PayPal 实测）|
+| RB4 | 新增方式付款（空状态） | 接 RB1，新增一张卡 → Pay | ✓ 扣款成功；文案含「new method (now saved)」 | ✅ |
+| RB5 | 自举闭环 | 接 RB4，用同一 Customer ID（如 `demo-cust-99999`）reload | 该新卡出现在已存方式列表，`savedMethodsAvailable=true` | ✅ |
+| RB6 | Customer ID 变更 reload | 修改 Customer ID 后缀 → 触发 change 事件 | 页面 reload，URL 带新 `customerId`，token 重新生成 | ✅ |
+| RB7 | 币种切换 reload | 切换 Currency 下拉 | 页面 reload，URL 带 `currency` + 原 `customerId`，token 用新 merchantAccountId 重新生成 | ✅ |
+| RB8 | PayPal（已存 + 新增）| 分别用已存 PayPal 账号和新增 PayPal 账号走一遍 RB3/RB4 流程 | 均扣款成功；确认 PayPal 已存方式能否在 Drop-in 回显 | ✅ 新增方式 vault 成功 |
+| RB9 | Venmo（已存 + 新增）| 同上，Venmo | 均扣款成功；确认 Venmo 已存方式回显情况（可能不支持，记入 debug-log）| ⬜ 无测试条件（暂无 Venmo 测试账号/环境）|
+| RB10 | Apple Pay（已存 + 新增）| 同上，Apple Pay | 均扣款成功；确认 Apple Pay 已存方式回显情况（可能不支持，记入 debug-log）| ⬜ 待线上环境补测 |
+| RB11 | Google Pay（已存 + 新增）| 同上，Google Pay | 均扣款成功 | ✅ 新增方式 vault 成功；⚠️ 已存方式**不会**回显在 Drop-in（详见 debug-log）|
+| RB12 | 重复 vault 检查 | 用同一张卡在 RB4 之后再次查看该 Customer 的 vault 记录 | 确认没有出现同一张卡的重复条目（若重复，需在前端设 `card.vaultCard:false`）| ✅ 无重复 |
+
+### 验收备注
+
+- RB1/RB5：验证 `docs/debug-log.md` 中「find-first 降级路径」与「自举闭环」两条待确认项
+- RB3/RB4：验证 `payload.vaulted` 字段是否存在及其语义
+- RB8–RB10：验证 `braintree-web-drop-in-customization-v3.md` 中钱包类支付方式不自动 vault 的说明对本 demo 的实际影响
+
+---
+
 ## JSSDK v5 Shipping Module（2026-06-23）
 
 > 路由：`/paypal/jssdk-v5/shipping-module` · 默认 merchant: US · 测试账号：`cwenup2@personal.com / 2wsxCDE3`

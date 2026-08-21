@@ -1,6 +1,6 @@
 # demo-hub — Todos
 
-最后更新：2026-08-19（Braintree Drop-in 废弃横幅完成，B1 PayPal 组件 demo 待做）
+最后更新：2026-08-21（Braintree Drop-in Vault Return Buyer 核心/交互/重复vault测试全部通过，待 Venmo/Apple Pay 线上补测 + Supabase INSERT）
 
 ---
 
@@ -308,6 +308,18 @@
   - `dropin-ui.ejs` + `dropin-vault-with-purchase.ejs` 顶部加 `.deprecation-banner`（琥珀色系）：死线文案 + 官方 v3 迁移链接 + 站内组件 demo 链接（Hosted Fields · PayPal）
   - 收款流程不受影响（横幅纯展示）
   - PayPal 站内链接指向 `/braintree/server-sdk/braintree-paypal`（B1 完成前会 404，符合预期）
+- [x] **Braintree server-sdk / Drop-in Vault Return Buyer** — `/braintree/server-sdk/dropin-vault-return-buyer` **2026-08-21 代码完成**（Sonnet 实现，Opus 只写文档 + handover）
+  - 需求/设计/计划/handover：`docs/req/braintree/2026-08-21-req-dropin-vault-return-buyer.md`、`docs/design/braintree/2026-08-21-design-{be,fe}-dropin-vault-return-buyer.md`、`docs/plans/braintree/2026-08-21-plan-dropin-vault-return-buyer-v1.md`、`docs/handover/braintree/2026-08-21-handover-dropin-vault-return-buyer.md`
+  - 自定义路由（不用 `_factory.js`）：GET find-first + 降级生成 clientToken；POST transaction 复用 with-purchase 的 sale 参数构造
+  - 全 5 种支付方式；Customer ID / 币种变更 reload；`storeInVaultOnSuccess` 自举闭环；v1 不含 3DS / Vault Manager
+  - ⏳ **Supabase INSERT 待用户手动执行**（sort_order=5）+ 重启
+  - ✅ **核心闭环 sandbox 测试通过**（2026-08-21，RB1–RB5：空状态降级、已存客户回显、已存/新增方式付款、自举闭环）
+  - ✅ **交互行为测试通过**（2026-08-21，RB6/RB7：Customer ID 变更 reload、币种切换 reload）
+  - ✅ **支付方式测试（部分）**（2026-08-21，RB8/RB11：Card/PayPal/Google Pay 新增方式 vault 成功）
+    - ⚠️ **新发现**：Apple Pay / Google Pay 已存方式**不会**在 Drop-in 回显（推测因钱包类 vault 仅供 recurring/MIT，非 one-time 复用），已记入 `docs/debug-log.md`
+  - ✅ **风险确认通过**（2026-08-21，RB12：多次新增方式支付同一张卡，Vault 无重复条目，`card.vaultCard` 无需改回 `false`）
+  - ✅ **`payload.vaulted` 字段确认存在**（2026-08-21，PayPal 已存方式实测 `vaulted === true`）
+  - ⏳ 剩余测试待跑：Venmo（无测试条件）、Apple Pay 新增方式（待线上环境）
 - [ ] **Braintree braintree-web v3 组件 demo（B1 PayPal）** — 下一步要做
   - 计划：`docs/plans/braintree/2026-08-19-plan-btjs-migration-v1.md` Part B1 + `## GSTACK REVIEW REPORT` 的 Implementation Tasks
   - 路由 `routes/braintree/server-sdk/braintree-paypal.js`（`PayPalAccount` 分支 + BT-6 买家联系方式覆盖）

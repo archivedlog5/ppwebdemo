@@ -1,0 +1,171 @@
+<%- include('../../partials/header', {
+  title, provider, sdkVersion, currentProductKey, currentSdkVersion,
+  sidebarProducts, showSidebar
+}) %>
+
+<div class="sandbox-page">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-braintree">Braintree · server-sdk · Drop-in Vault</span>
+    <h1><%= title %></h1>
+    <p>Drop-in UI — a returning customer pays again using a saved payment method</p>
+  </div>
+
+  <div class="deprecation-banner">
+    <span class="deprecation-banner-icon">⚠️</span>
+    <div class="deprecation-banner-text">
+      <strong>The Braintree Drop-in SDK is deprecated (Sep 1, 2026).</strong>
+      Payments work until Sep 1, 2027.
+      <a href="https://developer.paypal.com/braintree/docs/guides/client-sdk/setup/javascript/v3/" target="_blank" rel="noopener noreferrer">Migrate to the Braintree JavaScript SDK v3 →</a>
+      <br />
+      See the component demos:
+      <a href="/braintree/server-sdk/hosted-fields">Hosted Fields</a> ·
+      <a href="/braintree/server-sdk/braintree-paypal">PayPal</a>
+    </div>
+  </div>
+
+  <div class="sandbox-card">
+    <div class="amount-row">
+      <div class="currency-group">
+        <label class="field-label" for="demo-currency">Currency</label>
+        <select id="demo-currency" class="currency-select" aria-label="Select currency">
+          <% ['USD', 'EUR'].forEach(function (c) { %>
+            <option value="<%= c %>" <%= currency === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="amount-group">
+        <label class="field-label" for="demo-amount">Amount</label>
+        <div class="amount-input-wrapper">
+          <input id="demo-amount" class="amount-input" type="text" inputmode="decimal"
+            value="<%= defaultAmount %>" placeholder="0.00" aria-label="Payment amount" />
+        </div>
+      </div>
+    </div>
+
+    <div class="customer-id-group" style="margin-bottom:14px">
+      <label class="field-label" for="demo-customer-id-suffix">Customer ID (existing customer)</label>
+      <div class="customer-id-input-wrapper">
+        <span class="customer-id-prefix">demo-cust-</span>
+        <input id="demo-customer-id-suffix" class="amount-input customer-id-suffix-input" type="text"
+          value="<%= customerIdSuffix %>" aria-label="Existing customer ID suffix" />
+      </div>
+    </div>
+
+    <% if (!savedMethodsAvailable) { %>
+    <div class="empty-state-hint">
+      No saved payment methods found for <strong><%= customerId %></strong>. Add a new one below —
+      it will be vaulted, so reloading with the same Customer ID next time shows it as saved.
+    </div>
+    <% } %>
+
+    <span class="sandbox-mode-badge" style="display:inline-block;margin-bottom:16px">⚡ Sandbox Mode</span>
+
+    <div id="dropin-container"></div>
+
+    <button id="pay-btn" class="pay-btn pay-btn-paypal" type="button" disabled>Pay Now</button>
+    <button id="reset-btn" class="pay-btn pay-btn-braintree" type="button" style="display:none">New Payment</button>
+
+    <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
+    <pre id="response-data" style="display:none;margin-top:8px;padding:10px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--fg-muted);white-space:pre-wrap;word-break:break-all;max-height:280px;overflow-y:auto"></pre>
+
+    <div class="test-hint">
+      Card: <strong>4111 1111 1111 1111</strong> &nbsp;·&nbsp;
+      Vault a card first with <a href="/braintree/server-sdk/dropin-vault-with-purchase">dropin-vault-with-purchase</a> for the same Customer ID to see it reappear here.
+    </div>
+  </div>
+</div>
+
+<style>
+  /* ── Drop-in 标题占位元素（translations 清空文字后仍保留空白） ─────── */
+  .braintree-placeholder { display: none; }
+
+  /* ── Drop-in 废弃横幅 ──────────────────────────────────────────────── */
+  .deprecation-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+  }
+  .deprecation-banner-icon {
+    flex-shrink: 0;
+    line-height: 1.5;
+  }
+  .deprecation-banner-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .deprecation-banner-text strong {
+    color: var(--fg, #e2e8f0);
+  }
+  .deprecation-banner-text a {
+    color: #f59e0b;
+    text-decoration: underline;
+  }
+  .deprecation-banner-text a:hover {
+    color: #fbbf24;
+  }
+
+  /* ── Customer ID 输入框（固定前缀 + 可编辑后缀） ────────────────────── */
+  .customer-id-input-wrapper {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .customer-id-prefix {
+    padding: 0 10px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    font-family: var(--font-mono, monospace);
+    font-size: 13px;
+    color: var(--fg-muted, #94a3b8);
+    background: rgba(255, 255, 255, 0.04);
+    border-right: 1px solid var(--border-hi);
+    white-space: nowrap;
+  }
+  .customer-id-suffix-input {
+    border: none;
+    border-radius: 0;
+    flex: 1;
+  }
+
+  /* ── 空状态提示条 ──────────────────────────────────────────────────── */
+  .empty-state-hint {
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+    border-radius: 8px;
+    background: rgba(59, 130, 246, 0.08);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .empty-state-hint strong {
+    color: var(--fg, #e2e8f0);
+    font-family: var(--font-mono, monospace);
+  }
+</style>
+
+<script>
+  window.DEMO = {
+    clientToken: '<%- clientToken %>',
+    amount: '<%= defaultAmount %>',
+    currency: '<%= currency %>',
+    customerId: '<%= customerId %>',
+    savedMethodsAvailable: <%= savedMethodsAvailable ? 'true' : 'false' %>,
+    urls: {
+      transaction: '/braintree/server-sdk/api/dropin-vault-return-buyer/transaction',
+    },
+  }
+</script>
+<script src="https://js.braintreegateway.com/web/dropin/1.46.1/js/dropin.min.js"></script>
+<script src="/js/braintree/server-sdk/dropin-vault-return-buyer.js"></script>
+
+<%- include('../../partials/footer', { showSidebar }) %>

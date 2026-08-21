@@ -155,6 +155,15 @@ docs/plans/YYYY-MM-DD-plan-<topic>-v<n>.md
 ```
 Example: `docs/plans/2026-05-15-plan-demo-hub-v1.md`
 
+### Handover Documents
+Cross-session / cross-model handover docs go in the `docs/handover/` folder (with per-provider subfolders), **not** in `docs/plans/`:
+```
+docs/handover/<provider>/YYYY-MM-DD-handover-<topic>.md
+```
+Example: `apps/demo-hub/docs/handover/braintree/2026-08-21-handover-dropin-vault-return-buyer.md`
+
+Purpose: the current session (e.g. Opus, markdown-only) hands off "locked decisions + easy-to-get-wrong spots + probe items to confirm + acceptance steps" to the next executing session (e.g. Sonnet writing code).
+
 ### Fixed Documents (required in every app)
 | File | Purpose |
 |------|---------|

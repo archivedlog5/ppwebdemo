@@ -2,6 +2,44 @@
 
 ---
 
+## 2026-08-21 — dropin-vault-return-buyer — 待实测探针清单（部分已确认）
+
+**状态：** 核心闭环（RB1/RB2/RB3/RB4/RB5）已在 Braintree sandbox 真实浏览器测试通过。以下为已确认与仍待确认的项：
+
+**已确认（2026-08-21 实测通过）：**
+
+| 项 | 结论 |
+|---|---|
+| find-first 降级路径 | ✅ 确认：不存在的 `customerId` → token 不带 customerId、页面正确显示空状态提示条、不报 500 |
+| 自举闭环 | ✅ 确认：空状态下新增方式下单 → 创建客户 + vault → 用同一 customerId reload → 正确出现在已存列表 |
+| 核心付款路径 | ✅ 确认：已存方式付款（RB3）与新增方式付款（RB4）均扣款成功 |
+| Customer ID / 币种切换 reload | ✅ 确认：修改 Customer ID 后缀触发 reload 并带上新 customerId；切换币种触发 reload 并保留 customerId、用新 merchantAccountId 重新生成 token（RB6/RB7）|
+| Card / PayPal / Google Pay 新增方式 vault | ✅ 确认：三者新增方式支付均成功入库（RB4/RB8/RB11 新增分支）|
+| `payload.vaulted` 字段是否存在 | ✅ 确认存在：用已存 PayPal 账号付款时 `payload.vaulted === true`（实测 console 输出）。「used saved method / new method (now saved)」文案区分逻辑成立，无需改动 |
+| 客户端自动 vault + 服务端 `storeInVaultOnSuccess` 是否重复入库 | ✅ 确认：不重复。同一张卡多次走新增方式支付后，Vault 记录里没有出现重复条目——`card.vaultCard` 保持 Drop-in 默认值（未设 `false`）与服务端 `storeInVaultOnSuccess:true` 未产生冲突，无需改回 `vaultCard:false`（RB12）|
+
+**新发现（2026-08-21，未在原探针清单中）：**
+
+| 项 | 结论 |
+|---|---|
+| Apple Pay / Google Pay 已存方式在 Drop-in 不回显 | ✅ 确认：即使 `customerId` 已 vault 过 Apple Pay / Google Pay 支付方式，reload 后 Drop-in **不会**显示为可选的已存方式。推测原因：Braintree 的钱包类 vault 记录（`ApplePayCard`/`AndroidPayCard`）语义上仅供**未来 MIT/recurring 使用**，不是常规"one-time 选择已存方式再次支付"的凭证，因此 Drop-in 不会将其渲染为可选项。与 `dropin-vault-without-purchase` 探针清单里的 F1/F2 说明一致（钱包卡 vault 是为了 recurring，不是给 Drop-in 回显复用）。**影响**：return-buyer demo 的"已存方式回显"能力目前只对 Card / PayPal 有效，Apple Pay / Google Pay 无法在此 demo 里体现"回头买家用已存钱包支付"的场景，需要在 demo 文案里注明或后续设计里排除这个预期 |
+| Venmo | 无测试条件（暂无 Venmo 测试账号/环境），待补测 |
+| Apple Pay 新增方式 vault | 待线上环境补测（sandbox 本地无 Apple Pay 测试条件）|
+
+**仍待确认（需继续跑 RB9/RB10/RB12）：**
+
+| 项 | 待确认内容 |
+|---|---|
+| Venmo 已存/新增方式 vault | 无测试条件，待补测（对应 RB9）|
+| Apple Pay 新增方式 vault | 待线上环境补测（对应 RB10）|
+
+**涉及文件：**
+- `src/routes/braintree/server-sdk/dropin-vault-return-buyer.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-return-buyer.js`
+- `src/views/braintree/server-sdk/dropin-vault-return-buyer.ejs`
+
+---
+
 ## 2026-08-21 — dropin-vault-without-purchase — 待实测探针清单（未验证）
 
 **状态：** 代码已实现（route/EJS/前端 JS），尚未做 Braintree sandbox 真实浏览器测试。以下结论**未经实测确认**，需要能操作浏览器/Apple Pay/Google Pay 设备的人跑一遍 test-cases.md 的 VNP9–14，再回填本条：
