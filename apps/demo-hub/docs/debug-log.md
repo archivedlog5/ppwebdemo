@@ -2,6 +2,27 @@
 
 ---
 
+## 2026-08-21 — 4 个 Drop-in demo — `paymentOptionSelected` 探针（未实测）
+
+**状态：** 代码已加（`dropin-ui.js` / `dropin-vault-with-purchase.js` / `dropin-vault-without-purchase.js` / `dropin-vault-return-buyer.js`），尚未在浏览器实测。
+
+| 待确认 | 说明 |
+|---|---|
+| `event` 对象字段名 | 文档未给出具体字段结构，需实测确认（推测含 `paymentOption`，值如 `'card'`/`'paypal'`/`'venmo'`） |
+| 触发时机 | 确认「同类型已存方式间切换不触发、切换支付方式类型才触发」在实际 Drop-in 里的行为与文档描述一致 |
+
+**验证方法：** 打开任一 Drop-in demo 页面，DevTools Console 保持打开，在多种支付方式类型间切换（如卡 ↔ PayPal ↔ Venmo），观察 `[xxx-PROBE] paymentOptionSelected` 分组输出。
+
+**✅ 已确认（2026-08-21，return-buyer 实测）——非 bug：** 在 `dropin-vault-return-buyer` 里，`customerId` 已存在已 vault 方式时，在顶部「已存方式」轮播里切换选项（不管切的是同类型还是跨类型，例如已存卡 → 已存 PayPal）**不会**触发 `paymentOptionSelected`。这与文档原文完全一致：`This event is not emitted when the user changes between existing saved payment methods`——该事件只在用户切换到"新增录入"分组时触发（如从已存方式视图切到"输入新卡"/新增 PayPal 授权界面），不在已存方式列表内部切换时触发。**结论：这是符合规范的预期行为，不是代码问题，无需修复。** 若要实测该事件真正触发，需在 demo 里操作"新增支付方式"入口而不是已存方式列表。
+
+**涉及文件：**
+- `src/public/js/braintree/server-sdk/dropin-ui.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-with-purchase.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-without-purchase.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-return-buyer.js`
+
+---
+
 ## 2026-08-21 — dropin-vault-return-buyer — 待实测探针清单（部分已确认）
 
 **状态：** 核心闭环（RB1/RB2/RB3/RB4/RB5）已在 Braintree sandbox 真实浏览器测试通过。以下为已确认与仍待确认的项：

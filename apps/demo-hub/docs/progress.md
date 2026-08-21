@@ -2,6 +2,28 @@
 
 ---
 
+## 2026-08-21 — 4 个 Drop-in demo 补充 `paymentOptionSelected` 探针
+
+根据 `braintree-web-drop-in-customization-v3.md` 的 Events 章节，`paymentOptionSelected` 事件此前在所有 Drop-in demo 里都没有使用过（只用了 `paymentMethodRequestable`/`noPaymentMethodRequestable` 控制 Pay 按钮禁用/启用）。用户要求给所有 Drop-in demo 都接上这个事件，仅用于控制台探针输出，不改 UI/文案：
+
+```js
+instance.on("paymentOptionSelected", function (event) {
+  inspect("paymentOptionSelected", event);
+});
+```
+
+紧跟在已有的 `noPaymentMethodRequestable` 监听后面，复用各文件已有的 `inspect()` 函数和探针前缀。该事件仅在买家切换**支付方式类型**（如卡→PayPal）时触发，同类型已存方式之间切换（如已存卡 A→已存卡 B）不触发。
+
+**待确认（探针，未实测）：** `event` 对象的实际字段名/形态（如 `event.paymentOption`）需要浏览器实测确认，结论记入 `debug-log.md`。
+
+**改动文件：**
+- `src/public/js/braintree/server-sdk/dropin-ui.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-with-purchase.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-without-purchase.js`
+- `src/public/js/braintree/server-sdk/dropin-vault-return-buyer.js`
+
+---
+
 ## 2026-08-21 — dropin-vault-return-buyer — 补齐 PayPal 收货地址传递
 
 用户核对时发现 return-buyer 前端 JS 缺了 `dropin-vault-with-purchase.js` 里的 `shippingAddressOverride`（PayPal Drop-in 配置项），导致 PayPal checkout 收不到收货地址。补齐：

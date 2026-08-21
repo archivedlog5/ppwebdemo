@@ -287,6 +287,9 @@
     instance.on("noPaymentMethodRequestable", function () {
       payBtn.disabled = true;
     });
+    instance.on("paymentOptionSelected", function (event) {
+      inspect("paymentOptionSelected", event);
+    });
 
     payBtn.onclick = function () {
       onPayClick(instance, payBtn);

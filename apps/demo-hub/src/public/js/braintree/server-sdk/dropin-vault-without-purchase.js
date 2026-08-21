@@ -235,6 +235,9 @@
     instance.on("noPaymentMethodRequestable", function () {
       payBtn.disabled = true;
     });
+    instance.on("paymentOptionSelected", function (event) {
+      inspect("paymentOptionSelected", event);
+    });
 
     // Use onclick assignment so each recreate replaces the old handler (avoids stale-instance calls)
     payBtn.onclick = function () {
