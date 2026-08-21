@@ -2,6 +2,28 @@
 
 ---
 
+## 2026-08-22 — dropin-auto-vs-manual — 探针清单（代码已加，未实测）
+
+**状态：** 代码已实现（路由 + EJS + 前端 JS 双实例），尚未在浏览器实测。以下 6 项探针均为**待确认**，实测后回填结论。
+
+| 探针 | 内容 | 当前占位/兜底 |
+|---|---|---|
+| 探针1 | `paymentOptionSelected` 事件里卡的字段名/取值 | `isCardOption()` 占位判断 `e.paymentOption === 'card'`（未实测，若实测为 `'CreditCard'` 需改判断） |
+| 探针2🔴 | 一页两套 Apple Pay / Google Pay 按钮同页初始化是否冲突 | 未验证；若冲突需降级支付方式集（card+paypal+venmo），并在此记录降级范围 |
+| 探针3 | 左栏 PayPal/Venmo 外部流程完成后延后点 Pay 能否正常取回 nonce | 未验证；`wireManual` 不接自动提交，理论上应可行 |
+| 探针4🔴 | 自动提交（`paymentMethodRequestable` 的 `paymentMethodIsSelected`）是否只发一次 | 已加 `submitting.auto` 防抖标志防重复扣款，逻辑防护已到位但未在真实多次 fire 场景下验证 |
+| 探针5 | 同一 clientToken 连续 `create` 两个 Drop-in 实例是否报错 | 未验证；若报错需改为 GET 生成两个各自的 token |
+| 探针6 | 两实例各自 `deviceData` 是否正确随各自 payload 提交 | 代码上取 `payload.deviceData`（各自闭包内的 instance/payload），未混用，未实测确认 |
+
+**验证方法：** 见 `docs/test-cases.md` 的 AVM1–AVM13 用例。全部跑完后更新本条目为已确认状态，并勾选 `docs/todos.md` 对应 Step7 复选框。
+
+**涉及文件：**
+- `src/routes/braintree/server-sdk/dropin-auto-vs-manual.js`
+- `src/public/js/braintree/server-sdk/dropin-auto-vs-manual.js`
+- `src/views/braintree/server-sdk/dropin-auto-vs-manual.ejs`
+
+---
+
 ## 2026-08-21 — 4 个 Drop-in demo — `paymentOptionSelected` 探针（未实测）
 
 **状态：** 代码已加（`dropin-ui.js` / `dropin-vault-with-purchase.js` / `dropin-vault-without-purchase.js` / `dropin-vault-return-buyer.js`），尚未在浏览器实测。

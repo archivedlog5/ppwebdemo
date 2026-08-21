@@ -2,6 +2,26 @@
 
 ---
 
+## Braintree Drop-in — Drop-in Auto-submit vs Manual-submit（2026-08-22）
+
+> 路由：`/braintree/server-sdk/dropin-auto-vs-manual` · 需 Sandbox 账号 · 代码完成，浏览器实测待跑
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| AVM1 | 页面初始渲染 | 进入 demo | 风险横幅 + 共享控件（金额/币种/3DS）+ 左右两栏各一个 Drop-in；右栏 Pay 按钮初始隐藏，左栏 Pay 按钮初始可见但 disabled | ⬜ |
+| AVM2 | 右栏选卡 | 右栏选 Credit Card，填卡校验通过 | Pay 按钮出现（`paymentOptionSelected` 判定为 card）；**不自动送**；点 Pay → ✓ 扣款 | ⬜ |
+| AVM3 | 右栏选 PayPal/Venmo | 右栏选 PayPal（或 Venmo），完成外部授权流程 | Pay 按钮隐藏；**自动扣款**成功且**只扣一次**（`submitting.auto` 防抖生效） | ⬜ |
+| AVM4 | 左栏选 PayPal | 左栏选 PayPal，完成外部授权流程 | 按钮仍亮、**不自动送**；点 Pay → ✓ 扣款成功（探针3：延后取回 nonce 正常） | ⬜ |
+| AVM5 | 左栏选卡 | 左栏填卡校验通过 | 点 Pay → ✓ 扣款成功 | ⬜ |
+| AVM6 | 金额同步 | 改共享金额 | 两栏 PayPal/钱包金额同步更新（`syncAmount` 对两实例各调一次） | ⬜ |
+| AVM7 | 币种切换 | USD↔EUR 切换 | 页面 reload，两栏都用正确 merchantAccountId 生成的 clientToken | ⬜ |
+| AVM8 | 3DS 开关 | 打开 3DS，选卡走验证 | 不报错；两实例都重建（`teardownBothAndRecreate`） | ⬜ |
+| AVM9 | 栏间隔离 | 一栏成功扣款后 | 该栏按钮隐藏显 reset；另一栏仍可正常操作，互不影响 | ⬜ |
+| AVM10（探针1）| `paymentOptionSelected` 取值 | 右栏依次切换卡/PayPal/Venmo/Apple Pay/Google Pay | Console 打印 `[dropin-avm-PROBE] auto paymentOptionSelected`，确认字段名与卡的取值是否为 `'card'`，据此校正 `isCardOption()` | ⬜ |
+| AVM11（探针2🔴）| 双 Apple Pay/Google Pay 冲突 | 页面加载两个含 Apple Pay/Google Pay 的 Drop-in 实例 | 确认无初始化冲突/报错；冲突则减配支付方式集，记入 debug-log | ⬜ |
+| AVM12（探针5）| 同 clientToken 建两实例 | 页面加载 | 两次 `braintree.dropin.create` 用同一 clientToken 均成功，无报错 | ⬜ |
+| AVM13（探针6）| deviceData 隔离 | 两栏各自完成一次支付 | 各自提交的 `deviceData` 对应各自实例的 payload，不混用 | ⬜ |
+
 ## Braintree Drop-in Vault — Return Buyer（2026-08-21）
 
 > 路由：`/braintree/server-sdk/dropin-vault-return-buyer` · 默认 Customer ID：`demo-cust-00001` · 需 Sandbox 账号

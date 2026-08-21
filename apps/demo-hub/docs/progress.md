@@ -2,6 +2,20 @@
 
 ---
 
+## 2026-08-22 — Braintree Drop-in「Drop-in Auto-submit vs Manual-submit」对比 demo 代码实现
+
+根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-dropin-auto-vs-manual.md`），实现 `/braintree/server-sdk/dropin-auto-vs-manual`：
+
+- 后端：`routes/braintree/server-sdk/dropin-auto-vs-manual.js`，用工厂 `createBraintreeRoute`，`buildTransaction` 从 `dropin-ui.js` 逐字复制（无新增逻辑）；`app.js` 追加一行挂载。
+- 前端：EJS 从 `dropin-ui.ejs` 改造为风险横幅 + 共享控件行 + 两栏 `.compare-grid`（`-manual`/`-auto` 后缀 DOM）；JS 从单实例改为 `instances.manual/auto` 双实例，`buildDropInOptions(containerSelector)` 参数化 container，`showResult/showResponseData/onPayClick` 全部加 `mode` 参数。
+- 左栏 `wireManual`：仅监听 `paymentMethodRequestable`/`noPaymentMethodRequestable` 控按钮 enable，不接自动提交。
+- 右栏 `wireAuto`：`paymentOptionSelected` 控按钮显隐（`isCardOption()` 占位判断 `e.paymentOption === 'card'`，**未实测，探针1待定型**）；`paymentMethodRequestable` 的 `event.paymentMethodIsSelected` 决定自动提交或亮按钮。
+- `submitting[mode]` 防抖标志防止 `paymentMethodRequestable` 多次 fire 导致重复扣款（探针4）。
+- `syncAmount(instance)` 抽出金额同步逻辑，金额变更时对两实例各调一次；3DS toggle 重建两实例；两个 reset 按钮各自只重建本栏。
+- **未做**：浏览器实测（探针1/2/3/4/5/6 均未验证）、Supabase INSERT（sort_order=6）。下一步按 `docs/test-cases.md` AVM1–AVM13 用例逐一在 sandbox 浏览器验证，结论记入 `debug-log.md`。
+
+---
+
 ## 2026-08-21 — 4 个 Drop-in demo 补充 `paymentOptionSelected` 探针
 
 根据 `braintree-web-drop-in-customization-v3.md` 的 Events 章节，`paymentOptionSelected` 事件此前在所有 Drop-in demo 里都没有使用过（只用了 `paymentMethodRequestable`/`noPaymentMethodRequestable` 控制 Pay 按钮禁用/启用）。用户要求给所有 Drop-in demo 都接上这个事件，仅用于控制台探针输出，不改 UI/文案：

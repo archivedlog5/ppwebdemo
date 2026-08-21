@@ -1,6 +1,6 @@
 # demo-hub — Todos
 
-最后更新：2026-08-21（Braintree Drop-in Vault Return Buyer 核心/交互/重复vault测试全部通过，待 Venmo/Apple Pay 线上补测 + Supabase INSERT）
+最后更新：2026-08-22（新增 Braintree Drop-in「自动提交 vs 手动提交」对比 demo 的 req/design-fe/design-be/plan 文档，待 Sonnet 实现代码）
 
 ---
 
@@ -320,6 +320,14 @@
   - ✅ **风险确认通过**（2026-08-21，RB12：多次新增方式支付同一张卡，Vault 无重复条目，`card.vaultCard` 无需改回 `false`）
   - ✅ **`payload.vaulted` 字段确认存在**（2026-08-21，PayPal 已存方式实测 `vaulted === true`）
   - ⏳ 剩余测试待跑：Venmo（无测试条件）、Apple Pay 新增方式（待线上环境）
+- [ ] **Braintree server-sdk / Drop-in Auto-submit vs Manual-submit 对比 demo** — `/braintree/server-sdk/dropin-auto-vs-manual` **2026-08-22 代码完成（Sonnet），待浏览器实测 + Supabase INSERT**
+  - 需求/设计/计划/handover：`docs/req/braintree/2026-08-22-req-dropin-auto-vs-manual.md`、`docs/design/braintree/2026-08-22-design-{fe,be}-dropin-auto-vs-manual.md`、`docs/plans/braintree/2026-08-22-plan-dropin-auto-vs-manual-v1.md`、`docs/handover/braintree/2026-08-22-handover-dropin-auto-vs-manual.md`
+  - 同页左右两栏两个 live Drop-in：左 Manual（Pay 常显、永不自动送）/ 右 Auto（`paymentOptionSelected` 控按钮显隐 + `paymentMethodIsSelected` 控自动送）
+  - 顶部共享控件（金额/币种/3DS）作用两栏；全量 6 种支付方式（未减配，冲突需实测确认）；后端复用工厂 `createBraintreeRoute`，`buildTransaction` 逐字同 dropin-ui
+  - [x] Step1 路由 `dropin-auto-vs-manual.js`（工厂）/ Step2 挂载 `app.js` / Step3 EJS（风险横幅 + 共享控件 + 两栏 grid）/ Step4 前端 JS（`instances.manual/auto` 双实例 + `submitting[mode]` 防抖 + `isCardOption()` 占位判断）
+  - [ ] Step5 ⏳ **Supabase INSERT 待用户手动执行**（sort_order=6，SQL 见 handover 文档）+ 重启
+  - [ ] Step7 浏览器实测探针 1–6（🔴 探针2：两套 Apple Pay/Google Pay 同页初始化冲突；🔴 探针4：自动提交幂等防重复扣款；探针1：`paymentOptionSelected` 取值定型 `isCardOption()`，当前占位判断 `e.paymentOption === 'card'` 未实测；探针3/5/6：左栏延后取回 nonce / 同 clientToken 建两实例 / deviceData 隔离）
+  - [ ] Step8 文档收尾（test-cases.md 用例、debug-log.md 探针结论）
 - [ ] **Braintree braintree-web v3 组件 demo（B1 PayPal）** — 下一步要做
   - 计划：`docs/plans/braintree/2026-08-19-plan-btjs-migration-v1.md` Part B1 + `## GSTACK REVIEW REPORT` 的 Implementation Tasks
   - 路由 `routes/braintree/server-sdk/braintree-paypal.js`（`PayPalAccount` 分支 + BT-6 买家联系方式覆盖）
