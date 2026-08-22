@@ -147,16 +147,21 @@ braintree.dropin.create({
 
 Braintree vault 核心模型：**Customer（买家档案）→ PaymentMethod（支付方式）**
 
-> **2026-07-23 更新：** 原规划的 4 个按支付方式拆分的品牌专属 key（`vault-card-setup-only` / `vault-card-with-purchase` / `vault-paypal-setup-only` / `vault-paypal-with-purchase`）已废弃，从未实现，Supabase 中对应行已删除。实际落地为 1 个 Drop-in 层面通用的 vault demo，覆盖 Drop-in 支持的全部支付方式：
+> **2026-07-23 更新：** 原规划的 4 个按支付方式拆分的品牌专属 key（`vault-card-setup-only` / `vault-card-with-purchase` / `vault-paypal-setup-only` / `vault-paypal-with-purchase`）已废弃，从未实现，Supabase 中对应行已删除。实际落地为 Drop-in / Hosted Fields 层面的通用 vault demo。
+>
+> **2026-08-22 更新：** vault demo 已扩展为下表 4 个（Drop-in 3 + Hosted Fields 1）。
 
 | product_key | 流程 |
 |-------------|------|
 | dropin-vault-with-purchase | Drop-in UI（card/PayPal/Venmo/Apple Pay/Google Pay 任一）→ 前端可编辑 Customer ID（默认自动生成）→ 后端 `transaction.sale`（`customer.id` + `options.storeInVaultOnSuccess: true`）→ 新建 Customer + 存 Vault + 完成扣款 |
+| dropin-vault-without-purchase | Drop-in UI → 可编辑 Customer ID → 后端 `paymentMethod.create`（`verifyCard: true`）纯签约 + 卡片校验，**不扣款** → 新建 Customer + 存 Vault |
+| dropin-vault-return-buyer | 回头买家：client token 带 `customerId`（GET 先 `customer.find` 降级）→ Drop-in 显示已存支付方式 → 选中/新增 → `transaction.sale` |
+| hosted-fields-vault-with-purchase | Hosted Fields 自定义卡片字段（仅信用卡）→ Save card 复选框（默认勾选）+ 可编辑 Customer ID → 勾选时后端 `transaction.sale`（先查后分流 `customer.id`/`customerId` + `options.storeInVaultOnSuccess: true`）→ 存 Vault + 扣款；未勾选=普通扣款不 vault |
 
 详见：
-- 需求：`docs/req/braintree/2026-07-23-req-dropin-vault-with-purchase.md`
-- 设计：`docs/design/braintree/2026-07-23-design-be-dropin-vault-with-purchase.md`、`docs/design/braintree/2026-07-23-design-fe-dropin-vault-with-purchase.md`
-- 计划：`docs/plans/braintree/2026-07-23-plan-dropin-vault-with-purchase-v1.md`
+- 需求：`docs/req/braintree/2026-07-23-req-dropin-vault-with-purchase.md`、`…/2026-08-20-req-dropin-vault-without-purchase.md`、`…/2026-08-21-req-dropin-vault-return-buyer.md`、`…/2026-08-22-req-hosted-fields-vault-with-purchase.md`
+- 设计：各 demo 对应的 `docs/design/braintree/*-design-{be,fe}-*.md`
+- 计划：各 demo 对应的 `docs/plans/braintree/*-plan-*-v1.md`
 
 > 具体参数（`storeInVault` vs `storeInVaultOnSuccess`，PayPal/Venmo 走 vault 是否需要额外参数）在实现阶段按实测调整，记 `docs/debug-log.md`。
 
@@ -164,15 +169,21 @@ Braintree vault 核心模型：**Customer（买家档案）→ PaymentMethod（�
 
 ## Supabase 数据
 
-> **2026-07-23 更新：** 以下反映当前实际状态（已删除未实现的 `paypal`/`venmo`/`applepay`/`googlepay`/4 个 vault 占位行）。实际已实现 3 个 product_key：
+> **2026-07-23 更新：** 以下反映当前实际状态（已删除未实现的 `paypal`/`venmo`/`applepay`/`googlepay`/4 个 vault 占位行）。
+>
+> **2026-08-22 更新：** vault demo 增至 4 个（含 Hosted Fields Vault），全清单 7 个 product_key（`hosted-fields-vault-with-purchase` 的 SQL 待用户在 Supabase 手动执行）。
 
 ```sql
 -- server-sdk 产品（已实现，enabled: true）
 INSERT INTO demohub.products (provider, sdk_version, product_key, display_name, description, enabled, sort_order)
 VALUES
-  ('braintree', 'server-sdk', 'dropin-ui',                   'Drop-in UI',                 'Pre-built payment UI with card, PayPal, Venmo, Apple Pay, Google Pay', true, 1),
-  ('braintree', 'server-sdk', 'hosted-fields',               'Hosted Fields',              'Custom card UI with 3D Secure', true, 2),
-  ('braintree', 'server-sdk', 'dropin-vault-with-purchase',  'Drop-in Vault (w/ Purchase)','Vault a new customer''s payment method while completing a purchase', true, 3);
+  ('braintree', 'server-sdk', 'dropin-ui',                          'Drop-in UI',                          'Pre-built payment UI with card, PayPal, Venmo, Apple Pay, Google Pay', true, 1),
+  ('braintree', 'server-sdk', 'hosted-fields',                      'Hosted Fields',                       'Custom card UI with 3D Secure', true, 2),
+  ('braintree', 'server-sdk', 'dropin-vault-with-purchase',         'Drop-in Vault (w/ Purchase)',         'Vault a new customer''s payment method while completing a purchase', true, 3),
+  ('braintree', 'server-sdk', 'dropin-vault-without-purchase',      'Drop-in Vault (No Purchase)',         'Vault a new customer''s payment method with card verification — no purchase', true, 4),
+  ('braintree', 'server-sdk', 'dropin-vault-return-buyer',          'Drop-in Vault (Return Buyer)',        'Returning customer pays again using a saved payment method (client token with customerId)', true, 5),
+  ('braintree', 'server-sdk', 'dropin-auto-vs-manual',              'Drop-in Auto-submit vs Manual-submit','Side-by-side Drop-in: external flows auto-submit vs manual Pay click', true, 6),
+  ('braintree', 'server-sdk', 'hosted-fields-vault-with-purchase',  'Hosted Fields Vault (With Purchase)', 'Custom card fields (PCI SAQ A) that vault a new customer''s card while charging — server-side storeInVaultOnSuccess', true, 7);
 ```
 
 > 之前规划但从未实现、已从 Supabase 删除的占位 key：`paypal`、`venmo`、`applepay`、`googlepay`、`vault-card-setup-only`、`vault-card-with-purchase`、`vault-paypal-setup-only`、`vault-paypal-with-purchase`（server-sdk 与 graphql 各一份）。如需实现，走「新增支付产品 Demo 流程」重新规划，不直接复用旧 SQL。

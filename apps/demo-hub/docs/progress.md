@@ -2,6 +2,32 @@
 
 ---
 
+## 2026-08-22 — Braintree Hosted Fields Vault with Purchase demo 代码实现（Sonnet）
+
+根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-hosted-fields-vault-with-purchase.md`），实现 `/braintree/server-sdk/hosted-fields-vault-with-purchase`：
+
+- 新建 `src/routes/braintree/server-sdk/hosted-fields-vault-with-purchase.js`：`hosted-fields.js` 基线 + `dropin-vault-with-purchase.js` 的 vault 段（`pickMerchantAccountId` / `fallbackCustomerId` / 先查后分流）。`buildTransaction` 改 async，按 `extra.saveCard` 分流：`true` → `options.storeInVaultOnSuccess=true` + `customer.find` 先查后分流；`false` → 普通扣款，`customer` 不带 `id`。
+- 新建 `src/views/braintree/server-sdk/hosted-fields-vault-with-purchase.ejs`：`hosted-fields.ejs` 基线 + Customer ID 输入框（`.customer-id-*`，搬自 `dropin-vault-with-purchase.ejs`）+ Save card 复选框（`#save-card` 默认勾选，搬自 `vault-acdc-with-purchase.ejs`）。
+- 新建 `src/public/js/braintree/server-sdk/hosted-fields-vault-with-purchase.js`：`hosted-fields.js` 基线 + `getCustomerId()` + `syncCustomerIdEnabled()`（Save card 联动置灰 Customer ID 输入框，不阻止提交）。`sendSale` 增 `saveCard`/`customerId` 字段，成功文案勾选时附 `· customer: <id>`。
+- `app.js` 加 1 行挂载（紧跟 `hosted-fields` 之后）。
+- 三文件均通过 `node -c` 语法检查。
+- **下一步**：用户手动执行 SQL（`sort_order=7`，见 handover）+ 重启 demo-hub；浏览器实测 Step 7 探针（勾选新 id / 勾选已存 id / 未勾选 / 3DS+vault 正交 / 空后缀 / 币种切换），结论记入 `docs/debug-log.md`，并补 `docs/test-cases.md` 用例。
+
+---
+
+## 2026-08-22 — Braintree Hosted Fields Vault with Purchase demo 文档（Opus，未写代码）
+
+用户要求新增 `/braintree/server-sdk/hosted-fields-vault-with-purchase`：Hosted Fields 自定义卡片字段在扣款同时把新客户的卡存入 Vault。本会话 Opus 只写 markdown，代码交接 Sonnet。
+
+- 走 `superpowers:brainstorming` 流程，探索现有 hosted-fields / dropin-vault-with-purchase / PayPal ACDC vault 三处基线代码 + `braintree-transaction-sale-node.md` 的「Storing in Vault」一节。
+- brainstorm 确认两个关键决策：① Save card **未勾选** → 普通扣款，不建 customer / 不 vault，Customer ID 输入框置灰；② **保留** 3DS toggle（Hosted Fields 下 vault 纯服务端 `storeInVaultOnSuccess`，与 3DS 正交，BT-3 `vaultCard:false` 不适用）。
+- 设计定型：前端 = `hosted-fields` 三件套逐字复制 + Save card 复选框（默认勾选）+ Customer ID 输入框（`demo-cust-` + 后缀 `00001`）；后端用工厂 `createBraintreeRoute`，`buildTransaction` 改 async，按 `saveCard` 分流，勾选走「先查后分流」（`customer.find` 防 "Customer ID has already been taken"）；仅信用卡，无 PayPal/钱包分支。
+- 产出：req + design-fe + design-be + plan + handover 五份文档；SQL `sort_order=7`（待用户手动执行）。
+- 同步更新 `docs/todos.md`（新增条目 + 最后更新行）。
+- **下一步**：切 Sonnet，照 plan 从 Step 1 建 3 个新文件 + `app.js` 挂载 1 行，跑 Step 7 探针。
+
+---
+
 ## 2026-08-22 — Braintree Drop-in「Drop-in Auto-submit vs Manual-submit」对比 demo 代码实现
 
 根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-dropin-auto-vs-manual.md`），实现 `/braintree/server-sdk/dropin-auto-vs-manual`：
