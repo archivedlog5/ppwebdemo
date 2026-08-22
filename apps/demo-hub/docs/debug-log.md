@@ -2,6 +2,26 @@
 
 ---
 
+## 2026-08-22 — hosted-fields-vault-without-purchase — 探针清单（代码已加，未实测）
+
+**状态：** 代码已实现（自定义 Router + EJS + 前端 JS），尚未在浏览器实测。以下 4 项探针均为**待确认**，实测后回填结论。
+
+| 探针 | 内容 | 当前占位/兜底 |
+|---|---|---|
+| hf-1 | `paymentMethod.create` 成功对象里 `verification` 的确切字段名 | 直接取 `pm.verification` 展示；实测后按字段名调整 `showResponseData`/console.group |
+| hf-2 | 验证失败卡：`result.verification` vs `result.paymentMethod.verification` 哪个有值 | 后端已 `result.verification || result.paymentMethod?.verification` 兜底，未实测确认取值路径 |
+| hf-3🔴 | 验证失败卡是否 100% 不入库 | 核心卖点，未验证；实测后需在 Control Panel 核对该 customer 下无此卡 |
+| hf-4 | 3DS 卡 challenge 后 nonce 仍能 `verifyCard` + vault（3DS 与卡验证是否真正正交） | 前端 `verifyWith3DS(VERIFICATION_AMOUNT)` 产出 nonce 后统一走 `sendVault`，理论正交，未实测确认是否冲突/报错 |
+
+**验证方法：** 见 `docs/test-cases.md` 的 HFVN1–HFVN7 用例。全部跑完后更新本条目为已确认状态。
+
+**涉及文件：**
+- `src/routes/braintree/server-sdk/hosted-fields-vault-without-purchase.js`
+- `src/public/js/braintree/server-sdk/hosted-fields-vault-without-purchase.js`
+- `src/views/braintree/server-sdk/hosted-fields-vault-without-purchase.ejs`
+
+---
+
 ## 2026-08-22 — dropin-auto-vs-manual — 探针清单（代码已加，未实测）
 
 **状态：** 代码已实现（路由 + EJS + 前端 JS 双实例），尚未在浏览器实测。以下 6 项探针均为**待确认**，实测后回填结论。

@@ -2,6 +2,20 @@
 
 ---
 
+## Braintree Hosted Fields Vault without Purchase（2026-08-22）
+
+> 路由：`/braintree/server-sdk/hosted-fields-vault-without-purchase` · 默认 Customer ID：`demo-cust-00005` · 无金额 UI、无 Save card 复选框 · 代码完成，浏览器实测待跑
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| HFVN1 | 页面初始渲染 | 进入 demo | 无金额输入框、无 Save card 复选框；Customer ID 前缀 `demo-cust-` + 后缀 `00005`；主按钮文案 `Save Card` | ⬜ |
+| HFVN2 | 新客户 + 有效卡 | 新后缀（如 `hfv01`）+ `4111 1111 1111 1111` | ✓ 响应含 vault `token`、`verification.status='verified'`、`customer: demo-cust-hfv01`；Control Panel 无任何 transaction | ⬜ |
+| HFVN3 | 同后缀再提交 | 同一后缀再次提交 | 不报 "Customer ID has already been taken"（走 find-first 已存分支挂新卡） | ⬜ |
+| HFVN4 | 验证失败卡 | sandbox processor-decline / CVV-AVS 失败卡 | ✗，显示 `verification.status`（processor_declined / gateway_rejected）+ 原因码；Vault 中无该卡 | ⬜ |
+| HFVN5 | 3DS 卡 | 开 3DS + MC `5200000000002151` / Amex `340000000002534` | challenge 完成后 ✓ 入库 | ⬜ |
+| HFVN6 | 空后缀 | Customer ID 后缀留空提交 | 后端兜底生成 id，✓ | ⬜ |
+| HFVN7 | 币种切换 | USD → EUR（reload） | ✓，`verificationMerchantAccountId` 与 clientToken MID 一致 | ⬜ |
+
 ## Braintree Drop-in — Drop-in Auto-submit vs Manual-submit（2026-08-22）
 
 > 路由：`/braintree/server-sdk/dropin-auto-vs-manual` · 需 Sandbox 账号 · 代码完成，浏览器实测待跑

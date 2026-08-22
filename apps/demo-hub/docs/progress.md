@@ -2,6 +2,17 @@
 
 ---
 
+## 2026-08-22 — Braintree Hosted Fields Vault without Purchase demo 代码实现（Sonnet）
+
+根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-hosted-fields-vault-without-purchase.md`），实现 `/braintree/server-sdk/hosted-fields-vault-without-purchase`：
+
+- 新建 `src/routes/braintree/server-sdk/hosted-fields-vault-without-purchase.js`：自定义 Router（不用 `_factory.js`），`GET` 生成不带 customerId 的 clientToken；`POST /api/hosted-fields-vault-without-purchase/vault` 走 find-first（`customer.find` 不存在 → `customer.create`）后 `paymentMethod.create({ options:{ verifyCard:true, verificationMerchantAccountId, makeDefault:true } })`，不建 transaction、不下单。仅信用卡，无钱包分支。
+- 新建 `src/views/braintree/server-sdk/hosted-fields-vault-without-purchase.ejs`：`hosted-fields.ejs` 基线，删除金额输入框，加 Customer ID 输入框（`.customer-id-*`，默认后缀 `00005`，始终启用无复选框联动），主按钮文案 `Save Card`/`Save Another`，无 Save card 复选框。
+- 新建 `src/public/js/braintree/server-sdk/hosted-fields-vault-without-purchase.js`：`hosted-fields.js` 基线 + `getCustomerId()`；3DS `verifyOpts.amount` 改用内部常量 `VERIFICATION_AMOUNT="1.00"`（不下单不展示）；`sendVault` 替换 `sendSale`，成功/失败分支均 `showResponseData` 展示 `verification` 结构（核心卖点：验证失败卡不入库）。
+- `app.js` 加 1 行挂载（紧跟 `dropin-auto-vs-manual` 之后）。
+- 三文件均通过 `node -c` 语法检查；页面渲染验证通过（`curl` 确认无金额 UI、Customer ID 输入框存在、按钮文案为 `Save Card`）。
+- **下一步**：用户手动执行 SQL（`sort_order=8`，见 handover）+ 重启 demo-hub；浏览器实测 Step 4 四项探针（`verification` 字段名、失败分支取值路径、验证失败卡是否 100% 不入库、3DS 与卡验证正交性），结论记入 `docs/debug-log.md`。
+
 ## 2026-08-22 — Braintree Hosted Fields Vault with Purchase demo 代码实现（Sonnet）
 
 根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-hosted-fields-vault-with-purchase.md`），实现 `/braintree/server-sdk/hosted-fields-vault-with-purchase`：

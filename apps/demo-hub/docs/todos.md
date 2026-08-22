@@ -1,6 +1,6 @@
 # demo-hub — Todos
 
-最后更新：2026-08-22（新增 Braintree Hosted Fields Vault with Purchase demo 的 req/design-fe/design-be/plan/handover 文档，待 Sonnet 实现代码）
+最后更新：2026-08-22（Braintree Hosted Fields Vault without Purchase demo 代码实现完成，待用户执行 Supabase INSERT + 浏览器实测）
 
 ---
 
@@ -336,6 +336,13 @@
   - [x] Step1 路由 `hosted-fields-vault-with-purchase.js`（工厂，async buildTransaction）/ Step2 挂载 `app.js` / Step3 EJS（Customer ID 输入框 + Save card 复选框）/ Step4 前端 JS（`getCustomerId()` + `syncCustomerIdEnabled()`）
   - [ ] Step5 ⏳ **Supabase INSERT 待用户手动执行**（sort_order=7，SQL 见 handover 文档）+ 重启
   - [ ] Step7 浏览器实测探针（勾选新/勾选已存/未勾选/3DS+vault 正交/空后缀/币种）+ Step8 文档收尾
+- [ ] **Braintree server-sdk / Hosted Fields Vault (No Purchase)** — `/braintree/server-sdk/hosted-fields-vault-without-purchase` **2026-08-22 代码完成（Sonnet），待浏览器实测 + Supabase INSERT**
+  - 需求/设计/计划/handover：`docs/req/braintree/2026-08-22-req-hosted-fields-vault-without-purchase.md`、`docs/design/braintree/2026-08-22-design-{fe,be}-hosted-fields-vault-without-purchase.md`、`docs/plans/braintree/2026-08-22-plan-hosted-fields-vault-without-purchase-v1.md`、`docs/handover/braintree/2026-08-22-handover-hosted-fields-vault-without-purchase.md`
+  - 前端 = `hosted-fields` 三件套复制，**删金额 UI**、加 Customer ID 输入框（`demo-cust-` + 后缀 `00005`，始终启用无联动）、主按钮 `Save Card`/`Save Another`；**无 Save card 复选框**（存卡是唯一目的）
+  - brainstorm 已确认：自定义 Router（不用 `_factory.js`，工厂只做 `transaction.sale`）；入库用 `paymentMethod.create` 顶层 `options.verifyCard:true`（不是 `storeInVaultOnSuccess`）；不下单；find-first 新客户；3DS toggle 保留（与卡验证正交）；仅信用卡
+  - [x] Step1 路由 `hosted-fields-vault-without-purchase.js`（自定义 Router，`POST /vault` 走 find-first + `paymentMethod.create`）/ Step2 挂载 `app.js` / Step3 EJS（无金额 UI + Customer ID 输入框）/ Step4 前端 JS（`getCustomerId()` + `VERIFICATION_AMOUNT` 常量喂 3DS）
+  - [ ] Step5 ⏳ **Supabase INSERT 待用户手动执行**（sort_order=8，SQL 见 handover 文档）+ 重启
+  - [ ] Step7 浏览器实测探针（新 id / 已存 id / 验证失败卡 / 3DS / 空后缀 / 币种）+ Step8 文档收尾
 - [ ] **Braintree braintree-web v3 组件 demo（B1 PayPal）** — 下一步要做
   - 计划：`docs/plans/braintree/2026-08-19-plan-btjs-migration-v1.md` Part B1 + `## GSTACK REVIEW REPORT` 的 Implementation Tasks
   - 路由 `routes/braintree/server-sdk/braintree-paypal.js`（`PayPalAccount` 分支 + BT-6 买家联系方式覆盖）
