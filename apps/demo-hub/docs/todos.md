@@ -1,6 +1,6 @@
 # demo-hub — Todos
 
-最后更新：2026-08-22（Braintree Hosted Fields Vault without Purchase demo 代码实现完成，待用户执行 Supabase INSERT + 浏览器实测）
+最后更新：2026-08-24（PayPal Branded/Hosted Apple Pay v6 demo 实测通过，3 处根因修复见 debug-log.md）
 
 ---
 
@@ -179,6 +179,10 @@
   - 实现计划：`docs/superpowers/plans/2026-06-04-plm-html-v6.md` ✅
   - 实现：**2026-06-04 完成**（GET-only 路由 + EJS 3 placements + 8 行 Style Gallery + 前端 JS）
 - [x] **Task 24** — PLM JS（`plm-js.js/ejs`；JS API `createPayPalMessages` + `fetchContent`；国家/币种切换；route+view+js 已建并挂载；**2026-06-05 完成**）
+- [x] **Task 25** — Apple Pay Branded/Hosted（`applepay-branded-ecm.js/ejs`；PayPal 托管 hosted popup，不加载 Apple SDK、无域名注册；`createBasicApplePayOneTimePaymentSession` + `session.start()`；route+view+js 已建并挂载；**2026-08-24 完成，实测通过**）
+  - 需求/设计/计划/handover：`docs/req/paypal/2026-08-24-req-applepay-branded-ecm-v6.md`、`docs/design/paypal/2026-08-24-design-{be,fe}-applepay-branded-ecm-v6.md`、`docs/plans/paypal/2026-08-24-plan-applepay-branded-ecm-v6-v1.md`、`docs/handover/paypal/2026-08-24-handover-applepay-branded-ecm-v6.md`
+  - ✅ **payment sheet 拉起确认通过**（2026-08-24，用户实测）；根因见 `docs/debug-log.md`：create-order body 移除 `payment_source.paypal`、账号 CN→HK、补 `clientMetadataId`
+  - Supabase 行已存在（`sort_order=43`，无需 INSERT）
 
 ---
 

@@ -2,6 +2,47 @@
 
 ---
 
+## 2026-08-24 — applepay-branded-ecm (v6) — Branded/Hosted Apple Pay 调试记录（已确认）
+
+**状态：** 三项问题均已确认根因并修复，payment sheet 已能正常拉起（用户实测反馈："这回可以正常拉起 paymentsheet 了"）。
+
+### 问题 1 — PayPal 托管弹窗显示 "Something went wrong"
+
+**现象：** 点击 Checkout with Apple Pay，PayPal 托管的 hosted popup（`apple-pay-error.bundle.js`）直接显示通用错误页，未进入 Apple Pay sheet。
+
+**根因：** create-order 请求 body 里误加了从 `paypal-ecm`（direct 集成）照抄的 `payment_source.paypal` 字段。Branded/Hosted Basic Apple Pay 走的是 `createBasicApplePayOneTimePaymentSession()`，会话本身会在弹窗内自动附加 `apple_pay` 的 payment source，后端 body **不应该**带任何 `payment_source`（PDF 参考代码中 create-order 是 bare body）。
+
+**修复：** 从 `routes/paypal/jssdk-v6/applepay-branded-ecm.js` 的 create-order body 中移除 `payment_source.paypal` 整个字段，body 只保留 `intent` / `purchase_units`（含 amount、items、shipping 等），不含任何 `payment_source`。
+
+**影响文件：**
+- `src/routes/paypal/jssdk-v6/applepay-branded-ecm.js`（POST `/api/applepay-branded-ecm/create-order`）
+
+---
+
+### 问题 2 — CN 沙盒账号触发 `"C2" is not a valid country code`
+
+**现象：** 使用 CN 沙盒账号（`getCNToken`/`getCNClientToken`）时，浏览器控制台在 Apple 的 `ApplePaySession` 构造函数内部抛出 `TypeError: "C2" is not a valid country code`，抛出位置在 PayPal 托管的 `apple-pay.bundle.js` 内部，而非本 demo 自己的代码。
+
+**根因：** CN 沙盒商户账号的商户国家配置在 PayPal 侧解析出一个无效的 ISO 国家码（`"C2"`），传入 Apple 的 `ApplePaySession` 构造函数时被 Apple 的校验逻辑拒绝。这是 CN 沙盒账号的商户配置问题，不是本 demo 代码的 bug。
+
+**修复：** 后端认证账号从 CN 切换为专门为本 demo 新申请的 HK 沙盒账号（先中间过渡到 US 账号验证问题确实随账号切换消失，再改为用户新开通的 HK 账号）。`routes/paypal/jssdk-v6/applepay-branded-ecm.js` 现在全链路（GET client-token / POST create-order / POST capture-order）统一使用 `getHKToken()` / `getHKClientToken()`（来自 `config/paypal.js`）。根因确认已在路由文件头部注释中留存记录。
+
+**影响文件：**
+- `src/routes/paypal/jssdk-v6/applepay-branded-ecm.js`（认证账号切换为 HK；头部注释记录根因）
+- `src/config/paypal.js`（已有 `getHKToken` / `getHKClientToken`，此 demo 是其消费方）
+- `.env`（新增 HK 沙盒账号凭证，注释标注 "PayPal Sandbox — HK merchant account (Branded ApplePay only)"）
+
+---
+
+### 问题 3（增强，非 bug）— 补充 clientMetadataId
+
+**决策：** 按 PDF Step 3 "Recommended" 指引，在 `onPayPalWebSdkLoaded()` 中每次页面加载生成一次 `crypto.randomUUID()`，作为 `clientMetadataId` 传入 `paypal.createInstance({ clientToken, clientMetadataId, ... })`。非 bug 修复，是遵循官方推荐参数补全。
+
+**影响文件：**
+- `src/public/js/paypal/jssdk-v6/applepay-branded-ecm.js`（`onPayPalWebSdkLoaded()`，line 245）
+
+---
+
 ## 2026-08-22 — hosted-fields-vault-without-purchase — 探针清单（代码已加，未实测）
 
 **状态：** 代码已实现（自定义 Router + EJS + 前端 JS），尚未在浏览器实测。以下 4 项探针均为**待确认**，实测后回填结论。

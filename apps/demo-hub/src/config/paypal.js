@@ -3,7 +3,7 @@ const fetch = require("node-fetch");
 const API = process.env.PAYPAL_API_BASE || "https://api-m.sandbox.paypal.com";
 
 // Token cache: { accessToken, expiresAt }
-const _cache = { cn: null, us: null, fr: null };
+const _cache = { cn: null, us: null, fr: null, hk: null };
 
 async function _fetchToken(clientId, clientSecret) {
   const res = await fetch(`${API}/v1/oauth2/token`, {
@@ -57,6 +57,16 @@ async function getFRToken() {
   return _cache.fr.accessToken;
 }
 
+async function getHKToken() {
+  if (!_cache.hk || Date.now() > _cache.hk.expiresAt) {
+    _cache.hk = await _fetchToken(
+      process.env.PAYPAL_HK_CLIENT_ID,
+      process.env.PAYPAL_HK_CLIENT_SECRET,
+    );
+  }
+  return _cache.hk.accessToken;
+}
+
 /**
  * Browser-safe client token (US account) with domain whitelisting.
  * @param {object} [opts]
@@ -98,6 +108,81 @@ async function getUSClientToken({ intent } = {}) {
 }
 
 /**
+ * Browser-safe client token (CN account).
+ * Branded Apple Pay is hosted on PayPal's domain — no domains[] needed.
+ * Not cached — called once per page load.
+ * @param {object} [opts]
+ * @param {string} [opts.intent] - e.g. 'sdk_init'. Omit for default.
+ */
+async function getCNClientToken({ intent } = {}) {
+  const clientId = process.env.PAYPAL_CN_CLIENT_ID;
+  const clientSecret = process.env.PAYPAL_CN_CLIENT_SECRET;
+
+  const params = {
+    grant_type: "client_credentials",
+    response_type: "client_token",
+  };
+  if (intent) params.intent = intent;
+
+  const body = new URLSearchParams(params).toString();
+
+  const res = await fetch(`${API}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization:
+        "Basic " +
+        Buffer.from(`${clientId}:${clientSecret}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`PayPal CN client token failed (${res.status}): ${text}`);
+  }
+  const data = await res.json();
+  return data.access_token;
+}
+
+/**
+ * Browser-safe client token (HK account) with domain whitelisting.
+ * Not cached — called once per page load.
+ * @param {object} [opts]
+ * @param {string} [opts.intent] - e.g. 'sdk_init'. Omit for default.
+ */
+async function getHKClientToken({ intent } = {}) {
+  const clientId = process.env.PAYPAL_HK_CLIENT_ID;
+  const clientSecret = process.env.PAYPAL_HK_CLIENT_SECRET;
+  const domains = process.env.PAYPAL_HK_MERCHANT_DOMAINS;
+
+  const params = {
+    grant_type: "client_credentials",
+    response_type: "client_token",
+    "domains[]": domains,
+  };
+  if (intent) params.intent = intent;
+
+  const body = new URLSearchParams(params).toString();
+
+  const res = await fetch(`${API}/v1/oauth2/token`, {
+    method: "POST",
+    headers: {
+      Authorization:
+        "Basic " +
+        Buffer.from(`${clientId}:${clientSecret}`).toString("base64"),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body,
+  });
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(`PayPal HK client token failed (${res.status}): ${text}`);
+  }
+  const data = await res.json();
+  return data.access_token;
+}
+
+/**
  * Standard headers for PayPal REST API calls.
  * @param {string} token  - Bearer access token
  * @param {object} [extra] - Additional headers (e.g. PayPal-Request-Id)
@@ -111,4 +196,4 @@ function getHeaders(token, extra = {}) {
   };
 }
 
-module.exports = { getCNToken, getUSToken, getFRToken, getUSClientToken, API, getHeaders };
+module.exports = { getCNToken, getUSToken, getFRToken, getHKToken, getUSClientToken, getCNClientToken, getHKClientToken, API, getHeaders };

@@ -2,6 +2,46 @@
 
 ---
 
+## 2026-08-24 — PayPal Branded/Hosted Apple Pay (v6) demo 调试与修复（已确认，Sonnet）
+
+延续下方同日「代码实现」条目。浏览器实测发现 3 项问题，全部确认根因并修复，payment sheet 已能正常拉起（用户实测反馈："这回可以正常拉起 paymentsheet 了"）。完整根因/修复见 `docs/debug-log.md`。
+
+- **create-order body**：移除逐字复用自 `paypal-ecm` 的 `payment_source.paypal` 字段。托管会话（`createBasicApplePayOneTimePaymentSession`）会在弹窗内自动附加 `apple_pay` payment source，body 带任何 `payment_source` 都会触发托管弹窗 "Something went wrong"。修复后 body 只含 `intent` + `purchase_units`。
+- **认证账号**：CN → **HK**。CN 沙盒商户账号国家解析出无效 ISO 码 `"C2"`，Apple `ApplePaySession` 构造函数拒绝（PayPal 托管的 `apple-pay.bundle.js` 内部抛错），是 CN 沙盒配置问题非代码 bug。`config/paypal.js` 新增 `getHKToken()`/`getHKClientToken()`（原 plan/design 文档里的 `getCNClientToken` 未采用），`applepay-branded-ecm.js` 全链路（client-token/create-order/capture-order）改用 HK；`.env` 新增 HK 沙盒凭证。
+- **补充 `clientMetadataId`**（非 bug，增强）：按 PDF Step 3 推荐，`onPayPalWebSdkLoaded()` 每次加载生成 `crypto.randomUUID()` 传入 `createInstance`。
+- 已回填文档：`docs/debug-log.md`（3 条根因记录）、`docs/req/.../2026-08-24-req-applepay-branded-ecm-v6.md`（§7）、两份 design 文档（be §10 / fe §8）、plan 文档（顶部更新提示）、handover 文档（§8）、`docs/todos.md`、`docs/test-cases.md`。
+
+**改动文件：**
+- `apps/demo-hub/docs/debug-log.md`
+- `apps/demo-hub/docs/progress.md`
+- `apps/demo-hub/docs/todos.md`
+- `apps/demo-hub/docs/test-cases.md`
+- `apps/demo-hub/docs/req/paypal/2026-08-24-req-applepay-branded-ecm-v6.md`
+- `apps/demo-hub/docs/design/paypal/2026-08-24-design-be-applepay-branded-ecm-v6.md`
+- `apps/demo-hub/docs/design/paypal/2026-08-24-design-fe-applepay-branded-ecm-v6.md`
+- `apps/demo-hub/docs/plans/paypal/2026-08-24-plan-applepay-branded-ecm-v6-v1.md`
+- `apps/demo-hub/docs/handover/paypal/2026-08-24-handover-applepay-branded-ecm-v6.md`
+- `apps/demo-hub/src/routes/paypal/jssdk-v6/applepay-branded-ecm.js`（已实现，代码改动早于本次文档回写）
+- `apps/demo-hub/src/config/paypal.js`（已实现，代码改动早于本次文档回写）
+- `apps/demo-hub/src/public/js/paypal/jssdk-v6/applepay-branded-ecm.js`（已实现，代码改动早于本次文档回写）
+
+---
+
+## 2026-08-24 — PayPal Branded/Hosted Apple Pay (v6) demo 代码实现（Sonnet）
+
+根据 Opus 交接文档（`docs/handover/paypal/2026-08-24-handover-applepay-branded-ecm-v6.md`），实现完全独立的新 demo `/paypal/jssdk-v6/applepay-branded-ecm`（PayPal 托管 Branded/Basic Apple Pay，hosted popup，不加载 Apple SDK、无域名注册）：
+
+- `config/paypal.js` 新增 `getCNClientToken({ intent })`（CN 账号，Branded Apple Pay 托管在 PayPal 域名，无需 `domains[]`），仅新增，未动现有函数；`node -e` 验证 export 为 `function`。
+- 新建自定义路由 `routes/paypal/jssdk-v6/applepay-branded-ecm.js`：4 个端点（GET 页面、GET client-token、POST create-order、POST capture-order）；create-order body 逐字复用 `paypal-ecm`（`payment_source.paypal` + `SANDBOX_BUYER`），账号统一 CN；`orderId` 全链路小写 d（V6-1）。`require()` 验证通过。
+- `app.js` 挂载路由（紧跟 `applepay-ecs` 之后）；`curl` 验证 client-token 端点返回 200 + `{clientToken}`。
+- 新建 `views/paypal/jssdk-v6/applepay-branded-ecm.ejs`：复刻 `applepay-ecm.ejs` 结构，badge/文案改为 Branded Apple Pay；`window.DEMO` 不含 `clientId`（改注入 `urls.clientToken`，与其它 v6 demo 刻意不同）；脚本改三段式 + `brand` bundle（无 Apple CDN）。`curl` 验证页面 200 且含预期文案。
+- 新建 `public/js/paypal/jssdk-v6/applepay-branded-ecm.js`：`getClientToken()` → `paypal.createInstance({clientToken,...})` → `findEligibleMethods().isEligible('basic_apple_pay')` → `createBasicApplePayOneTimePaymentSession()` → `canMakePayments()` → 渲染 `<apple-pay-mark>` + checkout 按钮 + 客制按钮（同一 handler）；含探针 P0–P8（`inspect()` + console 分组日志）。`node --check` 语法验证通过。
+- Supabase `demohub.products` 行已存在（`applepay-branded-ecm`，`sort_order=43`，`enabled=true`，创建于本次会话），直接查询确认，无需重复 INSERT；首页 `curl` 验证卡片链接已出现。
+- 全程未触碰 `applepay-ecm.{js,ejs}` 及其 JS。
+- **Task 7 实测结果**：Safari + Apple Pay 设备实测中发现 3 个问题（body 误带 `payment_source`、CN 账号国家码报错、`clientMetadataId` 待补），均已确认根因并修复，payment sheet 已能正常拉起——详见上方「调试与修复」条目 + `docs/debug-log.md`。
+
+---
+
 ## 2026-08-22 — Braintree Hosted Fields Vault without Purchase demo 代码实现（Sonnet）
 
 根据 Opus 交接文档（`docs/handover/braintree/2026-08-22-handover-hosted-fields-vault-without-purchase.md`），实现 `/braintree/server-sdk/hosted-fields-vault-without-purchase`：

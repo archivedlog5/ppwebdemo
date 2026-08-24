@@ -2,6 +2,23 @@
 
 ---
 
+## PayPal Branded/Hosted Apple Pay v6 — applepay-branded-ecm（2026-08-24）
+
+> 路由：`/paypal/jssdk-v6/applepay-branded-ecm` · HK 沙盒账号 · 全链路根因确认见 `docs/debug-log.md`
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| ABE1 | client-token 端点 | GET `/api/applepay-branded-ecm/client-token` | 200 + `{clientToken}`（HK 账号） | ✅ |
+| ABE2 | 资格 + 设备双检查 | 加载页面（Safari + Apple Pay 设备） | `isEligible('basic_apple_pay')` 与 `canMakePayments()` 均通过；官方 `<apple-pay-mark>`+checkout 按钮与客制按钮均渲染 | ✅ |
+| ABE3 | create-order body（无 payment_source）| 点击按钮下单 | 弹窗正常进入 Apple Pay sheet，不再显示 "Something went wrong"（根因：曾误带 `payment_source.paypal`，已移除） | ✅ |
+| ABE4 | 完整支付流程 | 完成 Apple Pay 授权 | `onApprove` 触发 → capture → `captures[0].status==='COMPLETED'` → 显示成功 | ✅ |
+| ABE5 | 账号一致性（HK）| 全链路 client-token/create-order/capture-order | 均用 HK 账号，无 `"C2" is not a valid country code` 报错（根因：CN 账号商户国家码无效，已切 HK） | ✅ |
+| ABE6 | `clientMetadataId` | `createInstance` 调用 | 每次加载生成新 `crypto.randomUUID()` 并传入（PDF 推荐参数） | ✅ |
+| ABE7 | 取消/错误路径 | 授权中途取消 | `onCancel` → 红色提示 `Payment cancelled.` | ⬜ 待补测 |
+| ABE8 | 无效金额 | 金额超出 $1–$30,000 范围 | 提交被 `validateAmount()` 拦截 | ⬜ 待补测 |
+
+---
+
 ## Braintree Hosted Fields Vault without Purchase（2026-08-22）
 
 > 路由：`/braintree/server-sdk/hosted-fields-vault-without-purchase` · 默认 Customer ID：`demo-cust-00005` · 无金额 UI、无 Save card 复选框 · 代码完成，浏览器实测待跑
