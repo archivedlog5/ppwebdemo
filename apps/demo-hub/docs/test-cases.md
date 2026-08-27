@@ -2,6 +2,24 @@
 
 ---
 
+## Braintree Web SDK + PayPal JS v5 一次性支付 — websdk-jsv5-paypal-onetime（2026-08-26）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-onetime` · Braintree 沙盒 + PayPal 沙盒买家账号 · 代码完成，浏览器实测待跑
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| PO1 | 页面初始渲染 | 进入 demo（或 dropin-ui banner 点 PayPal 链接） | sandbox-card 布局与 dropin-ui 一致；PayPal 按钮自动渲染（不传 fundingSource，沙盒下通常 PayPal 主按钮 + Venmo）；无 3DS toggle、无 Pay Now 按钮；页面文字英文 | ⬜ |
+| PO2 | 完整支付流程 | 点 PayPal 按钮 → 沙盒买家账号登录授权 | onApprove → tokenize → POST → ✓ + transactionId + status（settled/settling）；`#response-data` 展示完整 transaction | ⬜ |
+| PO3 | 取消路径 | 弹窗内取消 | 显示「PayPal payment cancelled」，无错误样式 | ⬜ |
+| PO4 | 金额变更 | 修改金额 → 再次支付 | transaction.amount 与 lineItems.unitAmount 为新金额（createOrder 每次读 DOM，无需重建按钮） | ⬜ |
+| PO5 | 币种切换 | USD → EUR（reload） | 按钮正常重新渲染；transaction 走 EUR merchantAccountId | ⬜ |
+| PO6 | 买家联系方式回传 | 支付完成查看 transaction | customer.email = 沙盒买家邮箱（BT-6 覆盖默认常量）；options.paypal.description/customField 存在 | ⬜ |
+| PO7 | dropin-ui 死链 | dropin-ui 废弃横幅点 PayPal 链接 | 跳转新 demo，不再 404 | ⬜ |
+| PO8 | 首页卡片 | 重启 demo-hub 后访问首页 | Braintree 分组出现「PayPal One-Time (JS v5)」卡片 | ⬜ |
+| PO9 | New Payment 复位 | 支付成功后点击 | 清空结果与 response-data，按钮可再次支付 | ⬜ |
+
+---
+
 ## PayPal Branded/Hosted Apple Pay v6 — applepay-branded-ecm（2026-08-24）
 
 > 路由：`/paypal/jssdk-v6/applepay-branded-ecm` · HK 沙盒账号 · 全链路根因确认见 `docs/debug-log.md`

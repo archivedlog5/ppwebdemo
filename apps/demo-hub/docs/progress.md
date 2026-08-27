@@ -2,6 +2,32 @@
 
 ---
 
+## 2026-08-26 — Braintree Web SDK + PayPal JS v5 一次性支付 demo（代码完成，浏览器实测待跑）
+
+brainstorm 确认需求 → req/design（fe+be）/plan 四份文档 → 代码实现。集成路径为 v3 组件（`paypal-checkout.min.js`）+ `loadPayPalSDK` 动态加载 PayPal JS SDK v5 + `paypal.Buttons()` 一次性支付（`createPayment({ flow: 'checkout' })` → `tokenizePayment` → 服务端 `transaction.sale`）。
+
+- **product_key**：`websdk-jsv5-paypal-onetime`（用户指定），sdk_version `server-sdk`，sort_order 8；Supabase INSERT SQL 已给用户执行，执行后需重启 demo-hub
+- **关键决策**（brainstorm 确认）：不传 `fundingSource`（PayPal 自动渲染可用按钮）；币种 USD/EUR 跟随 dropin-ui（切币种 reload）；金额变更无需重建组件（`createOrder` 每次点击读 DOM）
+- **代码**：工厂路由（clientTokenOptions + buildTransaction 复用 dropin-ui 模式，含 BT-2/BT-6 规则）、EJS 视图（无 3DS toggle / deprecation banner / Pay Now 按钮）、客户端 JS（IIFE + 常量块 + `[websdk-jsv5-paypal-onetime-PROBE]` 探针）
+- **顺带修复**：`dropin-ui.ejs` 废弃横幅 PayPal 死链（`braintree-paypal` → 新 URL）
+- **参考文档存档**：`docs/reference/braintree/braintree-paypal-client-side-javascript-v3.md`、`braintree-paypal-one-time-payments-v3.md`（新增 2 份；`braintree-web-PayPalCheckout.md` 已存在）
+- 页面文字统一英文（用户要求）；语法检查 `node --check` 通过；浏览器实测由用户进行，结果待回填 `docs/test-cases.md`
+
+**改动文件：**
+- `apps/demo-hub/docs/req/braintree/2026-08-25-req-braintree-websdk-jsv5-paypal-onetime.md`
+- `apps/demo-hub/docs/design/braintree/2026-08-25-design-be-braintree-websdk-jsv5-paypal-onetime.md`
+- `apps/demo-hub/docs/design/braintree/2026-08-25-design-fe-braintree-websdk-jsv5-paypal-onetime.md`
+- `apps/demo-hub/docs/plans/braintree/2026-08-25-plan-braintree-websdk-jsv5-paypal-onetime-v1.md`
+- `apps/demo-hub/src/routes/braintree/server-sdk/websdk-jsv5-paypal-onetime.js`
+- `apps/demo-hub/src/views/braintree/server-sdk/websdk-jsv5-paypal-onetime.ejs`
+- `apps/demo-hub/src/public/js/braintree/server-sdk/websdk-jsv5-paypal-onetime.js`
+- `apps/demo-hub/src/app.js`（挂载新路由）
+- `apps/demo-hub/src/views/braintree/server-sdk/dropin-ui.ejs`（banner 死链更新）
+- `docs/reference/braintree/braintree-paypal-client-side-javascript-v3.md`
+- `docs/reference/braintree/braintree-paypal-one-time-payments-v3.md`
+
+---
+
 ## 2026-08-24 — PayPal Branded/Hosted Apple Pay (v6) demo 调试与修复（已确认，Sonnet）
 
 延续下方同日「代码实现」条目。浏览器实测发现 3 项问题，全部确认根因并修复，payment sheet 已能正常拉起（用户实测反馈："这回可以正常拉起 paymentsheet 了"）。完整根因/修复见 `docs/debug-log.md`。

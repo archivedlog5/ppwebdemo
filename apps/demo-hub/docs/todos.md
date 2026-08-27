@@ -1,6 +1,23 @@
 # demo-hub — Todos
 
-最后更新：2026-08-24（PayPal Branded/Hosted Apple Pay v6 demo 实测通过，3 处根因修复见 debug-log.md）
+最后更新：2026-08-26（Braintree Web SDK + PayPal JS v5 一次性支付 demo 代码完成，浏览器实测待跑）
+
+---
+
+## Braintree Web SDK + PayPal JS v5 一次性支付（2026-08-25/26）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-onetime`
+> 文档：`docs/req/braintree/2026-08-25-req-...md` · `docs/design/braintree/2026-08-25-design-fe/be-...md` · `docs/plans/braintree/2026-08-25-plan-...-v1.md`
+
+- [x] **PO-1** — brainstorm 需求确认（v3 组件路径、product_key、不传 fundingSource、USD/EUR）
+- [x] **PO-2** — req / design（fe+be）/ plan 四份文档
+- [x] **PO-3** — 参考文档抓取存档（`docs/reference/braintree/` 新增 2 份）
+- [x] **PO-4** — 工厂路由 `websdk-jsv5-paypal-onetime.js`（clientTokenOptions + buildTransaction）
+- [x] **PO-5** — EJS 视图（页面文字英文；无 3DS toggle / Pay Now 按钮）
+- [x] **PO-6** — 客户端 JS（IIFE + 探针；createOrder 动态读金额）
+- [x] **PO-7** — `app.js` 挂载 + `dropin-ui.ejs` 死链更新
+- [ ] **PO-8** — Supabase INSERT（SQL 已给用户，执行后重启 demo-hub）
+- [ ] **PO-9** — 浏览器实测（完整支付/取消/金额/币种/死链），结果回填 `docs/test-cases.md`
 
 ---
 
