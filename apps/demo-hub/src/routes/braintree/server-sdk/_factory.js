@@ -20,9 +20,11 @@ const DEFAULT_AMOUNT = '10.00'
  * @param {string}   config.view              EJS path, e.g. 'braintree/server-sdk/dropin-ui'
  * @param {function} config.buildTransaction  (nonce, amount, extra) => braintree sale params (sync or async)
  * @param {string}   [config.region]          Braintree account region, default 'us'
- * @param {object}   [config.extraVars]       Additional vars injected into EJS render
+ * @param {object|function} [config.extraVars]  Extra vars injected into EJS render.
+ *        May be a plain object, or a function (req) => object for dynamic vars
+ *        (e.g. websdk-jsv5-paypal-onetime-direct-load builds paypalSdkUrl per currency).
  */
-function createBraintreeRoute({ productKey, view, buildTransaction, region = 'us', extraVars = {}, clientTokenOptions }) {
+function createBraintreeRoute({ productKey, view, buildTransaction, region = 'us', extraVars, clientTokenOptions }) {
   const router = Router()
 
   router.get(`/${productKey}`, async (req, res) => {
@@ -31,6 +33,7 @@ function createBraintreeRoute({ productKey, view, buildTransaction, region = 'us
       const tokenOpts = clientTokenOptions ? clientTokenOptions(req) : {}
       const { clientToken } = await gateway.clientToken.generate(tokenOpts)
       const product = getProduct(PROVIDER, SDK_VERSION, productKey)
+      const extraVarsValue = typeof extraVars === 'function' ? extraVars(req) : (extraVars || {})
       res.render(view, {
         title:             product?.displayName ?? productKey,
         provider:          PROVIDER,
@@ -42,7 +45,7 @@ function createBraintreeRoute({ productKey, view, buildTransaction, region = 'us
         clientToken,
         defaultAmount:     req.query.amount || DEFAULT_AMOUNT,
         currency:          req.query.currency || 'USD',
-        ...extraVars,
+        ...extraVarsValue,
       })
     } catch (err) {
       console.error(`[braintree/${productKey}] GET error:`, err.message)

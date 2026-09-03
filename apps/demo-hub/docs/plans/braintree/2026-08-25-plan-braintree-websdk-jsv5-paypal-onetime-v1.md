@@ -131,14 +131,16 @@ app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-onetime
 
 ## Step 6 — Supabase 数据
 
+> ✅ 状态（2026-09-03）：本行已插入（sort_order 8）；用户随后执行 UPDATE 将 display_name 定为 `PayPal One-Time (BT SDK Load)`。下面 SQL 保留为完整记录。
+
 ```sql
 INSERT INTO demohub.products (provider, sdk_version, product_key, display_name, description, enabled, sort_order)
-VALUES ('braintree', 'server-sdk', 'websdk-jsv5-paypal-onetime', 'PayPal One-Time (JS v5)', 'One-time checkout with Braintree PayPalCheckout component + PayPal JS SDK v5', true, 8);
+VALUES ('braintree', 'server-sdk', 'websdk-jsv5-paypal-onetime', 'PayPal One-Time (BT SDK Load)', 'One-time checkout with Braintree PayPalCheckout component + PayPal JS SDK v5', true, 8);
 ```
 
 执行后重启 demo-hub（启动时读一次配置，内存缓存）。
 
-**验收**：首页 Braintree 分组出现新卡片「PayPal One-Time (JS v5)」，点击进入 demo。
+**验收**：首页 Braintree 分组出现新卡片「PayPal One-Time (BT SDK Load)」，点击进入 demo。
 
 ## Step 7 — 测试验证
 

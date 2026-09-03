@@ -1,0 +1,103 @@
+<%- include('../../partials/header', {
+  title, provider, sdkVersion, currentProductKey, currentSdkVersion,
+  sidebarProducts, showSidebar
+}) %>
+
+<div class="sandbox-page">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-braintree">Braintree · server-sdk · PayPal One-Time</span>
+    <h1><%= title %></h1>
+    <p>One-time checkout with Braintree PayPalCheckout component + PayPal JS SDK v5</p>
+  </div>
+
+  <div class="sandbox-card">
+    <div class="amount-row">
+      <div class="currency-group">
+        <label class="field-label" for="demo-currency">Currency</label>
+        <select id="demo-currency" class="currency-select" aria-label="Select currency">
+          <% ['USD', 'EUR'].forEach(function (c) { %>
+            <option value="<%= c %>" <%= currency === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="amount-group">
+        <label class="field-label" for="demo-amount">Amount</label>
+        <div class="amount-input-wrapper">
+          <input id="demo-amount" class="amount-input" type="text" inputmode="decimal"
+            value="<%= defaultAmount %>" placeholder="0.00" aria-label="Payment amount" />
+        </div>
+      </div>
+    </div>
+
+    <span class="sandbox-mode-badge" style="display:inline-block;margin-bottom:16px">⚡ Sandbox Mode</span>
+
+    <div class="integration-note">
+      <p>
+        The PayPal button is rendered automatically by the <strong>PayPal JS SDK v5</strong>,
+        loaded by the <strong>merchant via a direct <code>&lt;script src="…/sdk/js?client-id=…"&gt;</code> tag</strong>
+        (client-id from env; contrast with the <code>websdk-jsv5-paypal-onetime</code> demo where Braintree
+        <code>loadPayPalSDK()</code> loads the SDK for you). Click the button → approve in the PayPal popup →
+        auto tokenize on return → settle via server-side <code>transaction.sale</code>.
+      </p>
+    </div>
+
+    <div id="paypal-button-container"></div>
+
+    <button id="reset-btn" class="pay-btn pay-btn-braintree" type="button" style="display:none">New Payment</button>
+
+    <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
+    <pre id="response-data" style="display:none;margin-top:8px;padding:10px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--fg-muted);white-space:pre-wrap;word-break:break-all;max-height:280px;overflow-y:auto"></pre>
+
+    <div class="test-hint">
+      PayPal sandbox test: click the button → sign in with a <strong>PayPal sandbox buyer account</strong> → approve → review the result
+    </div>
+  </div>
+</div>
+
+<style>
+  /* ── 集成说明 ─────────────────────────────────────────────────────── */
+  .integration-note {
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    border-radius: 8px;
+    background: rgba(168, 85, 247, 0.06);
+  }
+  .integration-note p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .integration-note code {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    color: var(--fg, #e2e8f0);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+</style>
+
+<!-- 1. PayPal JS SDK：商户手动直接加载（方式二）。URL 由服务端拼接（client-id 来自 env） -->
+<!-- 注意：URL 含 & 字符 → 上面 script src 用 unescaped 原样输出（escape=false），不能走 HTML 转义；paypalSdkUrl 为服务端白名单拼接产物 -->
+<script src="<%- paypalSdkUrl %>"></script>
+
+<!-- 2. Braintree 组件 -->
+<script>
+  window.DEMO = {
+    clientToken: '<%- clientToken %>',
+    amount: '<%= defaultAmount %>',
+    currency: '<%= currency %>',
+    urls: {
+      transaction: '/braintree/server-sdk/api/websdk-jsv5-paypal-onetime-direct-load/transaction',
+    },
+  }
+</script>
+<script src="https://js.braintreegateway.com/web/3.144.0/js/client.min.js"></script>
+<script src="https://js.braintreegateway.com/web/3.144.0/js/paypal-checkout.min.js"></script>
+
+<!-- 3. 本地业务 JS（waitForPayPal 轮询等 window.paypal 就绪） -->
+<script src="/js/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.js"></script>
+
+<%- include('../../partials/footer', { showSidebar }) %>

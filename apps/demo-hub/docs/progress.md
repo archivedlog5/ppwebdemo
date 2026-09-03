@@ -2,6 +2,31 @@
 
 ---
 
+## 2026-09-03 — Braintree PayPal One-Time direct-load demo（代码完成，浏览器实测待跑）+ 兄弟 demo display_name 同步
+
+新增 sibling 对照 demo：与 `websdk-jsv5-paypal-onetime` 除 SDK 加载方式外 **UI/flow/params 保持 1:1**——sibling 由 Braintree `loadPayPalSDK()` 动态注入 client-id；本 demo 由商户在 EJS 里手动直载 `<script src="https://www.paypal.com/sdk/js?client-id=…">`（client-id 取 env `BRAINTREE_US_PAYPAL_CLIENT_ID`，整条 URL 由服务端白名单拼接，仅 USD/EUR，切币种 reload 重建 URL + clientToken）。
+
+- **product_key**：`websdk-jsv5-paypal-onetime-direct-load`，sdk_version `server-sdk`；Supabase INSERT SQL 已交用户执行（display_name `PayPal One-Time (Direct Script Tag Load)`）
+- **兄弟 demo display_name 同步**：用户已跑 UPDATE 定名 `PayPal One-Time (BT SDK Load)`；sibling 2026-08-25 的 4 份文档已同步更新，页间区分只靠 Supabase display_name（EJS 不再追加 marker）
+- **代码**：路由复用 `_factory`（`buildTransaction` 与 sibling verbatim，log/PROBE 前缀独立）；**`_factory.js` extraVars 升级支持 `function(req)` 形式**（按 currency 动态生成 paypalSdkUrl）；EJS 用 `<%- paypalSdkUrl %>` unescaped 输出（URL 含 `&`）；前端 JS 新增 `waitForPayPal` 轮询守卫（100ms × 150 超时，替代 `loadPayPalSDK` 的 loadSDKErr 回调）
+- **环境**：`.env.example` 登记 `BRAINTREE_US_PAYPAL_CLIENT_ID`（取值：控制面板 PayPal Options）；用户已在 `.env` 配好
+- **状态**：`node --check` 语法 + 本地 `ejs.compile` 编译检查通过（含修复 EJS 注释坑，见 `docs/debug-log.md` 2026-09-03 条目）；浏览器实测由用户进行，结果待回填 `docs/test-cases.md`
+
+**改动文件：**
+- `apps/demo-hub/docs/req/braintree/2026-09-03-req-braintree-websdk-jsv5-paypal-onetime-direct-load.md`
+- `apps/demo-hub/docs/design/braintree/2026-09-03-design-be-braintree-websdk-jsv5-paypal-onetime-direct-load.md`
+- `apps/demo-hub/docs/design/braintree/2026-09-03-design-fe-braintree-websdk-jsv5-paypal-onetime-direct-load.md`
+- `apps/demo-hub/docs/plans/braintree/2026-09-03-plan-braintree-websdk-jsv5-paypal-onetime-direct-load-v1.md`
+- `apps/demo-hub/src/routes/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.js`（新建）
+- `apps/demo-hub/src/views/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.ejs`（新建，后修复注释坑）
+- `apps/demo-hub/src/public/js/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.js`（新建）
+- `apps/demo-hub/src/routes/braintree/server-sdk/_factory.js`（extraVars 支持 function 形式）
+- `apps/demo-hub/src/app.js`（挂载新路由）
+- `apps/demo-hub/.env.example`（登记 `BRAINTREE_US_PAYPAL_CLIENT_ID`）
+- 兄弟 demo 文档 4 份（2026-08-25 req/design-be/design-fe/plan，display_name 同步为 `PayPal One-Time (BT SDK Load)`）
+
+---
+
 ## 2026-08-26 — Braintree Web SDK + PayPal JS v5 一次性支付 demo（代码完成，浏览器实测待跑）
 
 brainstorm 确认需求 → req/design（fe+be）/plan 四份文档 → 代码实现。集成路径为 v3 组件（`paypal-checkout.min.js`）+ `loadPayPalSDK` 动态加载 PayPal JS SDK v5 + `paypal.Buttons()` 一次性支付（`createPayment({ flow: 'checkout' })` → `tokenizePayment` → 服务端 `transaction.sale`）。

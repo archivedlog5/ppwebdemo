@@ -2,6 +2,23 @@
 
 ---
 
+## 2026-09-03 — websdk-jsv5-paypal-onetime-direct-load — EJS `<%#` 注释正文含字面 `<%` 致编译报错（已修复）
+
+**状态：** 根因已确认并修复。本地 `ejs.compile` 复现（FAIL）→ 修复后（OK）。浏览器实测由用户进行。
+
+**现象：** 页面刷新报 500，后台日志 `Error: Could not find matching close tag for "<%#".`（`node_modules/ejs/lib/ejs.js:752`）。
+
+**根因：** EJS tokenizer（`generateSource` / `parseTemplateText`）把每个以 `<%` 开头的 token（含 `<%#` 注释）都按「开标签之后必须紧跟 `%>`/`-%>`/`_%>` 闭合」配对。若注释正文里出现字面 `<%-` 或 `<%=`，会被 tokenizer 先当成新开标签，外层闭合配对错乱即抛错。另注意 `<%-- … --%>` 也不可用：`<%--` 会被解析成 `<%-` open tag。
+
+**修复：** 视图内三个 `<%# … %>` 注释全部改为纯 HTML 注释 `<!-- … -->`，注释正文不含任何字面 `<%`（unescaped 语义改用文字描述，不再举例 `<%` 语法）。
+
+**经验（后续 EJS 一律遵守）：** 注释只用 `<!-- … -->`；注释正文严禁出现字面 `<%`（哪怕意在举例说明）；需要展示 `<` 字符用 `&lt;`。
+
+**影响文件：**
+- `src/views/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.ejs`
+
+---
+
 ## 2026-08-24 — applepay-branded-ecm (v6) — Branded/Hosted Apple Pay 调试记录（已确认）
 
 **状态：** 三项问题均已确认根因并修复，payment sheet 已能正常拉起（用户实测反馈："这回可以正常拉起 paymentsheet 了"）。

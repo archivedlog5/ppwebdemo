@@ -27,7 +27,7 @@ sandbox-page
 
 ```
 badge: Braintree · server-sdk · PayPal One-Time
-h1:    PayPal One-Time (Web SDK + PayPal JS v5)
+h1:    PayPal One-Time (BT SDK Load)          ← <%= title %> = Supabase display_name（2026-09-03 用户 UPDATE 定名）
 p:     One-time checkout with Braintree PayPalCheckout component + PayPal JS SDK v5
 ```
 
