@@ -2,6 +2,36 @@
 
 ---
 
+## 2026-09-11 — Braintree PayPal JS v5 Checkout with Vault demo（购买 + 入库）代码实现完成，待用户实测
+
+新增 `websdk-jsv5-paypal-vault-with-purchase`：**一次 PayPal 结账流程同时完成扣款 + 入库**。它与既有 `dropin-vault-with-purchase` 是**同一业务流程的两条 SDK 路径**（Drop-in vs v3 组件），与 `websdk-jsv5-paypal-vault-without-purchase` 的区别是**保留金额并扣款**（`flow: 'checkout'` 而非 `'vault'`）。
+
+- **核心差异只有 3 处（前端）**：`createPayment` 保持 `flow: 'checkout'`，新增 `requestBillingAgreement: true` + `billingAgreementDetails: { description }`；`loadPayPalSDK` **不带 `vault: true`**（那只服务 `flow: 'vault'`）
+- **服务端 5 处**：`buildTransaction` 改 `async`（需 `await customer.find`）+ `options.storeInVaultOnSuccess: true` + customer find-first 分流（新客户 `params.customer.id` / 老客户 `params.customerId`）+ `orderId` 前缀 `DEMO-BT-VAULTPUR-` + 读取 `extra.customerId`
+- **后端结构**：复用 `_factory.js`（有金额、走 `transaction.sale`，与 onetime 同构），**不**自定义 Router
+- **UI**：onetime 三件套 + vault-without-purchase 的 Customer ID 控件（前缀 `demo-cust-` + 后缀 `00003`）；CSS 三组齐全（`.integration-note` / `.customer-id-*` / `.result-msg.info`）
+- **资金源收窄**：`loadPayPalSDK` 的 `disable-funding` 增加 `venmo,paylater,card`，并**删除 `enable-funding: 'paylater,venmo'`**（同一资金源不能同时出现在 enable/disable 两处，PayPal SDK 会报错）——本 demo 只验证 PayPal 钱包路径；只改本 demo，不动既有 onetime / onetime-direct-load（用户确认）
+- **⚠️ repo 内第一次真正验证 Checkout with Vault**：`docs/test-cases.md` 中**从来没有 `dropin-vault-with-purchase` 章节**（已 grep 全部章节标题确认），其设计文档 §5a 的 Checkout-with-Vault 结论是从官方文档推导的，`implicitlyVaultedPaymentMethodToken` 探针虽已埋但 debug-log 无实测结论。因此 **R1–R5 全部留白**，文档中不预填假结论，待用户实测后回填 `docs/debug-log.md`
+- **R1–R5 待确认**：① R1 `implicitlyVaultedPaymentMethodToken` 是否出现；② R2 `requestBillingAgreement` + `billingAgreementDetails` 同传是否被拒；③ R3 隐式 vault 与 `storeInVaultOnSuccess` 是否重复建条目；④ R4 老客户二次支付是追加还是复用；⑤ R5 `loadPayPalSDK` 是否需要 `vault: true`
+- **测试**：用户明确**不做任何自动测试**，仅 `node --check` 语法校验（三文件通过）；功能验收由用户人手执行，测试用例 PVP1–PVP12 已写入 `docs/test-cases.md`（状态 ⏳ 待用户实测）
+- **状态**：五份文档齐备；Supabase INSERT SQL 已交付用户执行（含 `SELECT MAX(sort_order)` 前置查询 + `<max+1>` 占位）
+
+**改动文件：**
+- `apps/demo-hub/src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase.js`（新建）
+- `apps/demo-hub/src/views/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase.ejs`（新建）
+- `apps/demo-hub/src/public/js/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase.js`（新建）
+- `apps/demo-hub/src/app.js`（server-sdk 块挂载 1 行）
+- `apps/demo-hub/docs/req/braintree/2026-09-11-req-braintree-websdk-jsv5-paypal-vault-with-purchase.md`（新建）
+- `apps/demo-hub/docs/design/braintree/2026-09-11-design-fe-braintree-websdk-jsv5-paypal-vault-with-purchase.md`（新建）
+- `apps/demo-hub/docs/design/braintree/2026-09-11-design-be-braintree-websdk-jsv5-paypal-vault-with-purchase.md`（新建）
+- `apps/demo-hub/docs/plans/braintree/2026-09-11-plan-braintree-websdk-jsv5-paypal-vault-with-purchase-v1.md`（新建）
+- `apps/demo-hub/docs/handover/braintree/2026-09-11-handover-websdk-jsv5-paypal-vault-with-purchase.md`（新建）
+- `apps/demo-hub/docs/test-cases.md`（新增 PVP1–PVP12，⏳ 待用户实测）
+- `apps/demo-hub/docs/todos.md`（新增 PVP-1 ~ PVP-9 清单）
+- `apps/demo-hub/docs/progress.md`（本条目）
+
+---
+
 ## 2026-09-11 — Braintree PayPal JS v5 Vaulted Payments demo（纯 Vault）代码实现 + 用户实测通过
 
 按 2026-09-04 handover 从 plan Step 1 开始实现 `websdk-jsv5-paypal-vault-without-purchase`：路由（自定义 Router，不用 `_factory`）→ EJS 视图 → 客户端 JS → `app.js` 挂载；`node --check` 语法通过后交用户人手测，**完整 vault / 取消 / 同客户追加 / 新客户 / 探针字段全部通过**。

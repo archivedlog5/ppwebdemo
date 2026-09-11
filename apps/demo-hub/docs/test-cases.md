@@ -2,6 +2,30 @@
 
 ---
 
+## Braintree Web SDK + PayPal JS v5 Checkout with Vault（购买 + 入库）— websdk-jsv5-paypal-vault-with-purchase（2026-09-11）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase` · Braintree 沙盒 + PayPal 沙盒买家账号 · 默认 Customer ID `demo-cust-00003` · USD/EUR + 金额控件 · 一次流程 = 扣款 + 入库 · **代码完成，浏览器实测待用户执行**（用户明确不做自动化测试）
+> ⚠️ **本 demo 是 repo 内第一次真正验证 Checkout with Vault**：`docs/test-cases.md` 中从来没有 `dropin-vault-with-purchase` 章节，R1–R5 均无既有实测结论（见 req §5）。
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| PVP1 | 页面初始渲染 | 进入 demo | Currency(USD/EUR) + Amount + Customer ID（前缀 `demo-cust-` + 后缀 `00003`）三组控件齐全；PayPal 按钮自动渲染（不传 fundingSource） | ⏳ 待用户实测 |
+| PVP2 | 完整 Checkout with Vault | 点按钮 → 沙盒买家登录 → **同意弹窗内 Billing Agreement** → 回跳 | ✓ + status + transactionId + customerId；`#response-data` 展示完整 transaction | ⏳ 待用户实测 |
+| PVP3 | **R1** Vault 是否真的生效 | 支付完成后 console 核对 + Control Panel → Vault → Customers → 搜 `demo-cust-00003` | `transaction.paypal.implicitlyVaultedPaymentMethodToken` 有值；该 customer 下出现 PayPal 支付方式 | ⏳ 待用户实测 |
+| PVP4 | 取消路径 | 弹窗内取消 | 显示「PayPal payment cancelled」info 提示（非错误样式；本页局部 `.result-msg.info`） | ⏳ 待用户实测 |
+| PVP5 | 金额变更 | 修改金额 → 再次支付 | `transaction.amount` 与 `lineItems.unitAmount` 为新金额（createOrder 每次读 DOM，无需重建按钮） | ⏳ 待用户实测 |
+| PVP6 | 币种切换 | USD → EUR（reload） | 按钮正常重新渲染；transaction 走 EUR merchantAccountId（BT-2） | ⏳ 待用户实测 |
+| PVP7 | 老客户二次支付 | 不改 Customer ID 后缀再支付一次 | 不报 `"Customer ID has already been taken"`（find-first 分流生效）；Vault 中是追加还是复用见 R4 | ⏳ 待用户实测 |
+| PVP8 | 新 customer | 换后缀（如 `00004`）再支付 | 服务端自动创建新 customer 并挂载，响应 customerId 可复现 | ⏳ 待用户实测 |
+| PVP9 | 买家联系方式回传 | 支付完成查看 transaction | customer.email = 沙盒买家邮箱（BT-6 覆盖）；电话不报 91626（已剥非数字） | ⏳ 待用户实测 |
+| PVP10 | 探针 | console 核对 | createPayment opts（`requestBillingAgreement` 是否被接受 = **R2**）、tokenizePayload、transaction（含 `implicitlyVaultedPaymentMethodToken` = **R1**）、`window.paypal.version`（**R5**）齐全 | ⏳ 待用户实测 |
+| PVP11 | New Payment 复位 | 支付成功后点击 | 清空结果与 response-data，按钮可再次支付 | ⏳ 待用户实测 |
+| PVP12 | 首页卡片 | SQL 已执行后重启 demo-hub 访问首页 | Braintree 分组出现「PayPal Vault (With Purchase)」卡片 | ⏳ 待用户实测 |
+
+**R3 / R4（Control Panel 人工核对）：** ① `storeInVaultOnSuccess` 与隐式 vault 是否产生重复支付方式条目；② 老客户二次支付是追加一条还是复用同一条。结论回填 `docs/debug-log.md`。
+
+---
+
 ## Braintree Web SDK + PayPal JS v5 Vaulted Payments（纯 Vault）— websdk-jsv5-paypal-vault-without-purchase（2026-09-11）
 
 > 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase` · Braintree 沙盒 + PayPal 沙盒买家账号 · 默认 Customer ID `demo-cust-00002` · 无金额/币种控件、全程无扣款 · **用户人手测全部通过**

@@ -1,6 +1,24 @@
 # demo-hub — Todos
 
-最后更新：2026-09-11（Braintree PayPal JS v5 Vault 纯存储 demo 实测通过）
+最后更新：2026-09-11（Braintree PayPal JS v5 Checkout with Vault demo 代码完成，待用户实测）
+
+---
+
+## Braintree Web SDK + PayPal JS v5 Checkout with Vault（购买 + 入库）（2026-09-11）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase`
+> 文档：`docs/req/braintree/2026-09-11-req-...md` · `docs/design/braintree/2026-09-11-design-{fe,be}-...md` · `docs/plans/braintree/2026-09-11-plan-...-v1.md` · `docs/handover/braintree/2026-09-11-handover-...md`
+> ⚠️ **repo 内第一次真正验证 Checkout with Vault**（`dropin-vault-with-purchase` 从来没有测试章节）；R1–R5 留白，待实测回填 `docs/debug-log.md`
+
+- [x] **PVP-1** — brainstorm 需求确认（v3 组件路径、`flow: 'checkout'` + `requestBillingAgreement`、product_key、USD/EUR + Customer ID 控件、find-first customer）
+- [x] **PVP-2** — req / design（fe+be）/ plan / handover 五份文档（2026-09-11）
+- [x] **PVP-3** — 工厂路由 `websdk-jsv5-paypal-vault-with-purchase.js`（async buildTransaction + find-first customer + `storeInVaultOnSuccess`）
+- [x] **PVP-4** — EJS 视图（金额/币种控件 + Customer ID 输入；双语义集成说明；`window.DEMO` 注入 clientToken + amount + currency + urls.transaction）
+- [x] **PVP-5** — 客户端 JS（`loadPayPalSDK` 不带 `vault: true` + `requestBillingAgreement: true` + `billingAgreementDetails` + `getCustomerId()` + R1/R2/R5 探针）
+- [x] **PVP-6** — `app.js` 挂载（加 1 行）
+- [x] **PVP-7** — `node --check` 语法校验通过（**非测试**；用户明确不做任何自动测试）
+- [ ] **PVP-8** — Supabase INSERT（SQL 已给用户，执行后重启 demo-hub）
+- [ ] **PVP-9** — 浏览器实测（完整 Checkout with Vault / 取消 / 金额 / 币种 / 老客户 / 新客户 / 探针），PVP1–PVP12 回填 `docs/test-cases.md`；R1–R5 结论回填 `docs/debug-log.md`
 
 ---
 

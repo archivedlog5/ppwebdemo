@@ -114,6 +114,7 @@ app.use(btSdk, require('./routes/braintree/server-sdk/hosted-fields-vault-withou
 app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-onetime'))
 app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load'))
 app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase'))
+app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase'))
 
 app.use((req, res) => res.status(404).send("Route not found"));
 
