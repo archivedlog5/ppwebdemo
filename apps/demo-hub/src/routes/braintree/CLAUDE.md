@@ -185,7 +185,9 @@ if (paymentType === 'ApplePayCard' && extra.apBillingContact) {
 
 ### 规则 BT-6 — PayPal 买家联系方式提取
 
-PayPal `payload.details` 包含：`email`、`phone`（仅数字）、`countryCode`（ISO 3166-1 alpha-2）。
+PayPal `payload.details` 包含：`email`、`phone`、`countryCode`（ISO 3166-1 alpha-2）。
+
+⚠️ `phone` 是**带格式**字符串（实测沙盒返回 `"408-904-7016"`，官方文档示例 `555-867-5309`），**不是**纯数字。Braintree `internationalPhone.nationalNumber` 要求 4-12 位纯数字，直接传原值报 `International phone national number is invalid.`（错误码 91626），必须先剥非数字（与 BT-5 Apple Pay 分支同理）。
 
 ```js
 // 前端 fetch body
@@ -195,9 +197,10 @@ payerCountry: payload.details && payload.details.countryCode || undefined,
 
 // 后端 buildTransaction PayPalAccount 分支
 if (extra.payerEmail) params.customer.email = extra.payerEmail
-if (extra.payerPhone) {
+var payerPhoneDigits = extra.payerPhone ? String(extra.payerPhone).replace(/\D/g, '') : ''
+if (payerPhoneDigits) {
   var dialCode = C.COUNTRY_DIAL_MAP[extra.payerCountry] || '1'
-  var intlPhone = { countryCode: dialCode, nationalNumber: extra.payerPhone }
+  var intlPhone = { countryCode: dialCode, nationalNumber: payerPhoneDigits }
   params.customer.internationalPhone = intlPhone
   params.shipping.internationalPhone = intlPhone
 }

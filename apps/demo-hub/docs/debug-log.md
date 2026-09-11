@@ -2,6 +2,65 @@
 
 ---
 
+## 2026-09-11 — websdk-jsv5-paypal-vault-without-purchase — PayPal 电话带格式致 customer.create 报 "International phone national number is invalid."（已修复）
+
+**状态：** 根因已确认（沙盒复现脚本逐字命中报错）并修复；页面端由用户手工复测。
+
+**现象：** PayPal approve 后页面显示 `✗ International phone national number is invalid.`。仅发生在「新建 customer（find-first 未命中）+ PayPal 买家账号带电话」路径——已存在 customer 时只调 `paymentMethod.create`（无电话字段），不会触发。
+
+**证据（用户实测 tokenizePayload）：** `details.phone = "408-904-7016"`（**带连字符**）、`countryCode = "US"`、`type = "PayPalAccount"`。与 Braintree 官方文档 `details.phone` 示例 `555-867-5309` 一致——PayPal 返回的是**带格式**字符串。
+
+**复现（一次性脚本直调沙盒 `customer.create`，未入库）：**
+
+| nationalNumber | 结果 |
+|---|---|
+| `"408-904-7016"`（原值） | ✗ `success: false`，message 与页面报错逐字一致；`errors: [{ attribute: "international_phone_national_number", code: "91626" }]` |
+| `"4089047016"`（剥非数字） | ✓ `success: true` |
+
+**根因：** 规则 BT-6 误记 `details.phone` 为「仅数字」，路由把原值直传 `internationalPhone.nationalNumber`；Braintree 要求该字段为 **4-12 位纯数字**（`docs/reference/braintree/braintree-transaction-sale-node.md`）。BT-5（Apple Pay）分支一直有 `.replace(/\D/g, '')` 剥离步骤，BT-6 分支漏了。
+
+**修复：** PayPalAccount 分支先 `String(payerPhone).replace(/\D/g, '')` 剥非数字；剥后为空则不覆盖（保持默认常量，避免空串再触发同错）。同时更正规则文档 BT-6 并加注错误码 91626。
+
+**未处理边界：** 剥非数字后若 >12 位（部分带国码的国际号码）仍会触发同错；当前无实例，未做处理，后续实测遇到再定策略。
+
+**同模式待同步（仍为旧写法，本次未改，待确认是否一并修）：**
+
+- `src/routes/braintree/server-sdk/dropin-ui.js:100`
+- `src/routes/braintree/server-sdk/dropin-vault-with-purchase.js:124`
+- `src/routes/braintree/server-sdk/dropin-vault-return-buyer.js:171`
+- `src/routes/braintree/server-sdk/dropin-auto-vs-manual.js:100`
+- `src/routes/braintree/server-sdk/websdk-jsv5-paypal-onetime.js:99`
+- `src/routes/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load.js:137`
+
+**影响文件：**
+
+- `src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase.js`（修复）
+- `src/routes/braintree/CLAUDE.md`（BT-6 规则更正）
+
+---
+
+## 2026-09-11 — websdk-jsv5-paypal-vault-without-purchase — 探针结论（用户实测通过，已确认）
+
+**状态：** 完整 vault / 取消 / 同客户追加 / 新客户四条主路径均实测通过；handover §4 待确认项按实测结果回填如下。探针代码保留在 `src/public/js/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase.js`。
+
+### 已确认
+
+| 待确认项 | 结论 |
+|---|---|
+| `loadPayPalSDK({ vault: true })`（仅传 vault，无 currency/intent） | ✅ 可行：按钮正常渲染，点击进入 Billing Agreement 同意页 |
+| `createBillingAgreement` 回调可用性（handover 风险 2） | ✅ 可用（vault flow 无需回退 `createOrder` + `createPayment({ flow: 'vault' })` 等价路径） |
+| **参数名坑**（handover 风险 1）：`billingAgreementDetails: { description }`（braintree-web 3.144 API 写法） | ✅ 被接受，无未知参数报错；**无需**切换为官方指南的 `billingAgreementDescription` 别名写法。后续同类 PayPal vault demo 以 API 嵌套对象写法为准 |
+| `onApprove` → `tokenizePayment(data)` | ✅ 产出 nonce，服务端 `paymentMethod.create` 成功（vault flow 下 data 的具体字段以 console 探针输出为准） |
+| `paymentMethod.create` 响应 | ✅ 返回 `token` + `customerId` + 完整 `paymentMethod`；Control Panel 该 customer 下出现 PayPalAccount，**无任何 transaction**（纯存储，无扣款） |
+| 新建 customer 的 email 被沙盒买家覆盖（BT-6） | ✅ 生效（仅新建 customer 分支应用） |
+| 取消路径 | ✅ 回跳显示 info 提示——本页局部补了 `.result-msg.info` 样式（全局 `sandbox.css` 仅有 success/error 变体，base 为 `display:none`，不补则取消提示不可见） |
+
+### 未逐字段回填（以 console 探针实际输出为准）
+
+`window.paypal` 的 SDK 版本号、`tokenizePayload.details` 与 `paymentMethod` 对象的确切字段结构由探针在运行时打印，本条目未回填具体值；探针代码已保留，下次调试可直接在 console 核对。
+
+---
+
 ## 2026-09-03 — websdk-jsv5-paypal-onetime-direct-load — EJS `<%#` 注释正文含字面 `<%` 致编译报错（已修复）
 
 **状态：** 根因已确认并修复。本地 `ejs.compile` 复现（FAIL）→ 修复后（OK）。浏览器实测由用户进行。

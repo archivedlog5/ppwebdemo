@@ -2,12 +2,54 @@
 
 ---
 
+## 2026-09-11 — Braintree PayPal JS v5 Vaulted Payments demo（纯 Vault）代码实现 + 用户实测通过
+
+按 2026-09-04 handover 从 plan Step 1 开始实现 `websdk-jsv5-paypal-vault-without-purchase`：路由（自定义 Router，不用 `_factory`）→ EJS 视图 → 客户端 JS → `app.js` 挂载；`node --check` 语法通过后交用户人手测，**完整 vault / 取消 / 同客户追加 / 新客户 / 探针字段全部通过**。
+
+- **后端**：GET 纯默认 clientToken（无 merchantAccountId）→ `POST /api/<key>/vault` find-first customer（BT-6 买家联系方式覆盖，仅新建分支）+ `paymentMethod.create({ customerId, paymentMethodNonce, options: { makeDefault: true } })`；**无 deviceData / verifyCard / billingAddress**（PayPalAccount 非卡类；纯存储不发交易，官方不要求 device data）
+- **前端**：`loadPayPalSDK({ vault: true })`（无 currency/intent）→ 只渲染 PayPal 主按钮（`fundingSource: FUNDING.PAYPAL`）→ `createBillingAgreement` 回调 → `createPayment({ flow: 'vault', billingAgreementDetails: { description } })`；无金额/币种控件
+- **参数名坑已解**：`billingAgreementDetails: { description }`（braintree-web 3.144 API 写法）被接受，无需回退官方指南的 `billingAgreementDescription` 别名写法 —— 结论记 `docs/debug-log.md`
+- **实现细节**：取消提示需可见 → 本页局部补 `.result-msg.info` 样式（全局 `sandbox.css` 仅有 success/error 变体，base 为 `display:none`）
+- **状态**：Supabase INSERT 用户已执行；测试用例 PVN1–PVN8 已回填 `docs/test-cases.md`
+
+**改动文件：**
+- `apps/demo-hub/src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase.js`（新建）
+- `apps/demo-hub/src/views/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase.ejs`（新建）
+- `apps/demo-hub/src/public/js/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase.js`（新建）
+- `apps/demo-hub/src/app.js`（server-sdk 块挂载 1 行）
+- `apps/demo-hub/docs/test-cases.md`（新增 PVN1–PVN8，实测通过）
+- `apps/demo-hub/docs/debug-log.md`（探针结论回填）
+- `apps/demo-hub/docs/progress.md`（本条目）
+- `apps/demo-hub/docs/todos.md`（本 demo 清单勾选）
+
+---
+
+## 2026-09-04 — Braintree PayPal JS v5 Vaulted Payments demo（文档阶段完成,待用户执行 SQL 后进入代码实现）
+
+新增纯 Vault flow demo:`websdk-jsv5-paypal-vault-without-purchase`。与 `websdk-jsv5-paypal-onetime` 的区别:回调用 `createBillingAgreement`(非 createOrder)、`flow: 'vault'`(无 amount/currency/intent)、`loadPayPalSDK({ vault: true })`、只渲染 PayPal 主按钮(`fundingSource: FUNDING.PAYPAL`,vault 不支持 Pay Later)、服务端 `paymentMethod.create` 存 Vault(find-first demo customer,与 dropin-vault-without-purchase 同模式)、**全程无扣款、金额币种彻底去掉**。
+
+- **product_key**:`websdk-jsv5-paypal-vault-without-purchase`,sdk_version `server-sdk`,URL `/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase`
+- **brainstorm 已确认**(2026-09-04):命名(用户定,与 braintree vault 家族一致)、纯 Vault 存储范围、loadPayPalSDK 动态加载、金额币种彻底去掉
+- **参考文档**:官方 Vaulted Payments v3 指南(URL `/braintree/docs/guides/paypal/vault/javascript/v3/`)已抓取至 `docs/reference/braintree/braintree-paypal-vaulted-payments-v3.md`
+- **已记录的坑**:官方指南示例 `billingAgreementDescription` vs braintree-web 3.144 API `billingAgreementDetails: { description }`;实现时以 API 为准 + 探针核对
+- **状态**:req / design(fe+be)/ plan 文档齐备;Supabase INSERT SQL 已交付用户执行;handover 已写好(下一会话直接写代码,用户人手测,无自动化测试)
+
+**改动文件：**
+- `docs/reference/braintree/braintree-paypal-vaulted-payments-v3.md`(官方指南抓取,新建)
+- `apps/demo-hub/docs/req/braintree/2026-09-04-req-braintree-websdk-jsv5-paypal-vault-without-purchase.md`(新建)
+- `apps/demo-hub/docs/design/braintree/2026-09-04-design-fe-braintree-websdk-jsv5-paypal-vault-without-purchase.md`(新建)
+- `apps/demo-hub/docs/design/braintree/2026-09-04-design-be-braintree-websdk-jsv5-paypal-vault-without-purchase.md`(新建)
+- `apps/demo-hub/docs/plans/braintree/2026-09-04-plan-braintree-websdk-jsv5-paypal-vault-without-purchase-v1.md`(新建)
+- `apps/demo-hub/docs/handover/braintree/2026-09-04-handover-websdk-jsv5-paypal-vault-without-purchase.md`(新建,交接下一会话写代码)
+
+---
+
 ## 2026-09-03 — Braintree PayPal One-Time direct-load demo（代码完成，浏览器实测待跑）+ 兄弟 demo display_name 同步
 
 新增 sibling 对照 demo：与 `websdk-jsv5-paypal-onetime` 除 SDK 加载方式外 **UI/flow/params 保持 1:1**——sibling 由 Braintree `loadPayPalSDK()` 动态注入 client-id；本 demo 由商户在 EJS 里手动直载 `<script src="https://www.paypal.com/sdk/js?client-id=…">`（client-id 取 env `BRAINTREE_US_PAYPAL_CLIENT_ID`，整条 URL 由服务端白名单拼接，仅 USD/EUR，切币种 reload 重建 URL + clientToken）。
 
 - **product_key**：`websdk-jsv5-paypal-onetime-direct-load`，sdk_version `server-sdk`；Supabase INSERT SQL 已交用户执行（display_name `PayPal One-Time (Direct Script Tag Load)`）
-- **兄弟 demo display_name 同步**：用户已跑 UPDATE 定名 `PayPal One-Time (BT SDK Load)`；sibling 2026-08-25 的 4 份文档已同步更新，页间区分只靠 Supabase display_name（EJS 不再追加 marker）
+- **兄弟 demo display_name 同步**：用户已跑 UPDATE 定名 `PayPal One-Time (BT SDK Load)`；sibling 2026-08-25 文档中涉及 display_name 的 2 份（design-fe、plan）已同步更新，页间区分只靠 Supabase display_name（EJS 不再追加 marker）
 - **代码**：路由复用 `_factory`（`buildTransaction` 与 sibling verbatim，log/PROBE 前缀独立）；**`_factory.js` extraVars 升级支持 `function(req)` 形式**（按 currency 动态生成 paypalSdkUrl）；EJS 用 `<%- paypalSdkUrl %>` unescaped 输出（URL 含 `&`）；前端 JS 新增 `waitForPayPal` 轮询守卫（100ms × 150 超时，替代 `loadPayPalSDK` 的 loadSDKErr 回调）
 - **环境**：`.env.example` 登记 `BRAINTREE_US_PAYPAL_CLIENT_ID`（取值：控制面板 PayPal Options）；用户已在 `.env` 配好
 - **状态**：`node --check` 语法 + 本地 `ejs.compile` 编译检查通过（含修复 EJS 注释坑，见 `docs/debug-log.md` 2026-09-03 条目）；浏览器实测由用户进行，结果待回填 `docs/test-cases.md`
@@ -23,7 +65,8 @@
 - `apps/demo-hub/src/routes/braintree/server-sdk/_factory.js`（extraVars 支持 function 形式）
 - `apps/demo-hub/src/app.js`（挂载新路由）
 - `apps/demo-hub/.env.example`（登记 `BRAINTREE_US_PAYPAL_CLIENT_ID`）
-- 兄弟 demo 文档 4 份（2026-08-25 req/design-be/design-fe/plan，display_name 同步为 `PayPal One-Time (BT SDK Load)`）
+- `apps/demo-hub/docs/design/braintree/2026-08-25-design-fe-braintree-websdk-jsv5-paypal-onetime.md`（display_name 同步为 `PayPal One-Time (BT SDK Load)`）
+- `apps/demo-hub/docs/plans/braintree/2026-08-25-plan-braintree-websdk-jsv5-paypal-onetime-v1.md`（display_name 同步为 `PayPal One-Time (BT SDK Load)`）
 
 ---
 

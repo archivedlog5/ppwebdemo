@@ -113,6 +113,7 @@ app.use(btSdk, require('./routes/braintree/server-sdk/dropin-auto-vs-manual'))
 app.use(btSdk, require('./routes/braintree/server-sdk/hosted-fields-vault-without-purchase'))
 app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-onetime'))
 app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load'))
+app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase'))
 
 app.use((req, res) => res.status(404).send("Route not found"));
 

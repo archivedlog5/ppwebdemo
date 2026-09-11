@@ -1,6 +1,21 @@
 # demo-hub — Todos
 
-最后更新：2026-08-26（Braintree Web SDK + PayPal JS v5 一次性支付 demo 代码完成，浏览器实测待跑）
+最后更新：2026-09-11（Braintree PayPal JS v5 Vault 纯存储 demo 实测通过）
+
+---
+
+## Braintree Web SDK + PayPal JS v5 Vaulted Payments（纯 Vault，无扣款）（2026-09-04 ~ 09-11）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase`
+> 文档：`docs/req/braintree/2026-09-04-req-...md` · `docs/design/braintree/2026-09-04-design-{fe,be}-...md` · `docs/plans/braintree/2026-09-04-plan-...-v1.md` · `docs/handover/braintree/2026-09-04-handover-...md`
+
+- [x] **PV-1** — req / design（fe+be）/ plan / handover 文档（2026-09-04）
+- [x] **PV-2** — 自定义路由 `websdk-jsv5-paypal-vault-without-purchase.js`（find-first customer + `paymentMethod.create`，无交易端点）
+- [x] **PV-3** — EJS 视图（无金额/币种控件；Customer ID 输入；`window.DEMO` 只注入 clientToken + urls.vault）
+- [x] **PV-4** — 客户端 JS（`loadPayPalSDK({ vault: true })` + `createBillingAgreement` + `fundingSource: FUNDING.PAYPAL` + 探针）
+- [x] **PV-5** — `app.js` 挂载
+- [x] **PV-6** — Supabase INSERT（用户已执行）
+- [x] **PV-7** — 浏览器实测（完整 vault / 取消 / 同客户追加 / 新客户 / 探针），PVN1–PVN8 回填 `docs/test-cases.md`；探针结论回填 `docs/debug-log.md`（2026-09-11）
 
 ---
 

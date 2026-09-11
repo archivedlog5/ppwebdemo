@@ -2,6 +2,23 @@
 
 ---
 
+## Braintree Web SDK + PayPal JS v5 Vaulted Payments（纯 Vault）— websdk-jsv5-paypal-vault-without-purchase（2026-09-11）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase` · Braintree 沙盒 + PayPal 沙盒买家账号 · 默认 Customer ID `demo-cust-00002` · 无金额/币种控件、全程无扣款 · **用户人手测全部通过**
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| PVN1 | 页面初始渲染 | 进入 demo | 无金额/币种控件；Customer ID 前缀 `demo-cust-` + 后缀 `00002`；只渲染 PayPal 金色主按钮 | ✅ |
+| PVN2 | 完整 vault | 点按钮 → PayPal 沙盒买家登录 → 同意 Billing Agreement → 回跳 | ✓ Vaulted · PayPalAccount · token + customerId；`#response-data` 展示完整 paymentMethod；Control Panel 该 customer 下出现 PayPalAccount，无任何 transaction | ✅ |
+| PVN3 | 取消路径 | 弹窗内取消 | 显示「PayPal vault cancelled」info 提示（非错误样式；本页局部 `.result-msg.info`） | ✅ |
+| PVN4 | 同 customer 二次 vault | 不改 Customer ID 再 vault 一次 | 追加第二个 PayPal 支付方式，不报 "Customer ID has already been taken"（find-first 生效，makeDefault 切到最新） | ✅ |
+| PVN5 | 新 customer | 换后缀（如 `00003`）再次 vault | 服务端自动创建新 customer 并挂载，响应 customerId 可复现 | ✅ |
+| PVN6 | 买家联系方式回传 | vault 完成查看响应 | 新建 customer 的 email = 沙盒买家邮箱（BT-6 覆盖默认常量，仅新建分支） | ✅ |
+| PVN7 | 探针 | console 核对 | createPayment opts（`billingAgreementDetails` 参数名坑）、tokenizePayload、paymentMethod 结构齐全；结论见 `docs/debug-log.md` 2026-09-11 条目 | ✅ |
+| PVN8 | 首页卡片 | SQL 已执行后重启 demo-hub 访问首页 | Braintree 分组出现「PayPal Vault (No Purchase)」卡片 | ✅ |
+
+---
+
 ## Braintree Web SDK + PayPal JS v5 一次性支付 — websdk-jsv5-paypal-onetime（2026-08-26）
 
 > 路由：`/braintree/server-sdk/websdk-jsv5-paypal-onetime` · Braintree 沙盒 + PayPal 沙盒买家账号 · 代码完成，浏览器实测待跑
