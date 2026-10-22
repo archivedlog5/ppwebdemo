@@ -133,7 +133,7 @@
 | --- | --- | --- |
 | `paypal / jssdk-v5` | `#00B5E2`（浅青蓝） | PayPal 蓝家族 · 浅档 |
 | `paypal / jssdk-v6` | `#0070BA`（深蓝） | PayPal 蓝家族 · 深档 |
-| `braintree / web-sdk` | `#A855F7` | 紫家族 · 浅档 |
+| `braintree / server-sdk` | `#A855F7` | 紫家族 · 浅档 |
 | `braintree / graphql` | `#7B2FBE` | 紫家族 · 深档 |
 | `stripe / stripe-js` | `#818CF8` | 靛家族 |
 | `adyen / web-components` | `#22C55E` | 绿家族 |

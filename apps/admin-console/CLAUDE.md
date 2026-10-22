@@ -68,7 +68,7 @@ apps/admin-console/
 ```sql
 id           uuid        PRIMARY KEY DEFAULT gen_random_uuid()
 provider     text        NOT NULL  -- 'paypal' | 'braintree' | 'stripe' | 'adyen'
-sdk_version  text        NOT NULL  -- 'jssdk-v6' | 'jssdk-v5' | 'web-sdk' | 'graphql' 等
+sdk_version  text        NOT NULL  -- 'jssdk-v6' | 'jssdk-v5' | 'server-sdk' | 'graphql' 等
 product_key  text        NOT NULL  -- 叶子产品 slug，如 'acdc' | 'paypal-button'
 display_name text        NOT NULL  -- 首页和产品页显示名称（可编辑）
 description  text                  -- 首页卡片描述（可编辑）

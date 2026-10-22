@@ -172,8 +172,19 @@ GET /paypal/jssdk-v6/paylater-ecm
 GET /paypal/jssdk-v6/bcdc-ecm
 GET /paypal/jssdk-v6/vault-paypal-with-purchase
 ...（共 20 个 JSSDK v6 demo；v6 专属规则 → src/routes/paypal/jssdk-v6/CLAUDE.md）
-GET /braintree/web-sdk/dropin-ui
-GET /braintree/web-sdk/hosted-fields
+GET /braintree/server-sdk/dropin-ui
+GET /braintree/server-sdk/hosted-fields
+GET /braintree/server-sdk/dropin-vault-with-purchase
+GET /braintree/server-sdk/dropin-vault-without-purchase
+GET /braintree/server-sdk/dropin-vault-return-buyer
+GET /braintree/server-sdk/dropin-auto-vs-manual
+GET /braintree/server-sdk/hosted-fields-vault-with-purchase
+GET /braintree/server-sdk/hosted-fields-vault-without-purchase
+GET /braintree/server-sdk/websdk-jsv5-paypal-onetime
+GET /braintree/server-sdk/websdk-jsv5-paypal-onetime-direct-load
+GET /braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase
+GET /braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase
+GET /braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer
 GET /braintree/graphql/<product>                # 预留
 GET /stripe/stripe-js/<product>                 # 预留
 GET /adyen/web-components/<product>             # 预留
@@ -188,7 +199,7 @@ POST /paypal/jssdk-v5/api/spb-ecm/capture-order
 **Vault 命名规范：**
 - `-with-purchase`：首次购买同时完成 Vault 签约
 - `-setup-only`：纯 Vault 签约，无购买（setup token）
-- `-return`：已签约回头买家体验
+- `-return` / `-return-buyer`：已签约回头买家体验（PayPal JSSDK v5 用 `-return`，Braintree 用 `-return-buyer`）
 
 ## 路由工厂模式
 
@@ -474,6 +485,9 @@ nodemon 监听文件变更自动重启。修改路由/视图后终端会显示�
 
 - 通用新增 Demo 步骤：`docs/guides/add-product.md`
 - JSSDK v5 专属规则 + 文件速查：`src/routes/paypal/jssdk-v5/CLAUDE.md`
+- Braintree 专属规则（BT-1 ~ BT-9）：`src/routes/braintree/CLAUDE.md`
+- Braintree 设计总览：`docs/design/braintree/2026-06-11-design-be-braintree.md`
+- PayPal JS v5 Returning Customer Experience（2026-10-20）：`docs/req/braintree/2026-10-20-req-braintree-websdk-jsv5-paypal-vault-return-buyer.md`（design/plan 同日期同前缀）
 - 需求：`docs/req/2026-05-15-req-demo-hub.md`
 - JSSDK v5 产品：`docs/req/paypal/2026-05-15-req-jssdk-v5.md`
 - 实现计划：`docs/plans/paypal/2026-05-15-plan-jssdk-v5-v1.md`

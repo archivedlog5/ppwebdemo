@@ -30,7 +30,7 @@ CREATE SCHEMA IF NOT EXISTS demohub;
 CREATE TABLE demohub.products (
   id           uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   provider     text        NOT NULL CHECK (provider IN ('paypal','braintree','stripe','adyen')),
-  sdk_version  text        NOT NULL,  -- 'jssdk-v6' | 'jssdk-v5' | 'web-sdk' | 'graphql' 等
+  sdk_version  text        NOT NULL,  -- 'jssdk-v6' | 'jssdk-v5' | 'server-sdk' | 'graphql' 等
   product_key  text        NOT NULL,  -- 叶子产品 slug，如 'acdc' | 'spb-ecm'
   display_name text        NOT NULL,  -- 首页卡片和产品页 <title> 显示名称
   description  text        NOT NULL DEFAULT '',  -- 首页卡片一句话描述
@@ -60,7 +60,7 @@ CREATE POLICY "public_read" ON demohub.products FOR SELECT USING (true);
 INSERT INTO demohub.products (provider, sdk_version, product_key, display_name, description, sort_order) VALUES
   ('paypal',    'jssdk-v5', 'spb-ecm',    'SPB ECM Flow',          'Smart Payment Button — ECM',   1),
   ('paypal',    'jssdk-v5', 'acdc',       'ACDC',                  'Advanced Credit/Debit Card',   4),
-  ('braintree', 'web-sdk',  'dropin-ui',  'Braintree Drop-in UI',  'Braintree 开箱即用支付表单',   1);
+  ('braintree', 'server-sdk', 'dropin-ui', 'Braintree Drop-in UI', 'Braintree 开箱即用支付表单', 1);
 -- 完整 14 条 JSSDK v5 seed 数据见 plan-jssdk-v5-v1.md Task 17
 ```
 

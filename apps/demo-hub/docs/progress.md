@@ -2,6 +2,33 @@
 
 ---
 
+## 2026-10-20 — Braintree PayPal JS v5 Returning Customer Experience（回头买家）代码实现完成，待用户实测
+
+新增 `websdk-jsv5-paypal-vault-return-buyer`：用 v3 `paypalCheckout` 组件 + PayPal JS SDK v5 实现**已 vault 买家的 Returning customer experience**。买家在 PayPal 弹窗内可通过 **Change payment method** 更换资金来源，确认后完成真实 `transaction.sale` 扣款。
+
+- **前置条件已核验**：`demo-cust-00008` 存在，名下 1 个 active vaulted PayPal（email `cwenup2025@personal.com`、payerId `DFKK3Z9G7P8D4`、BA `B-8UH…`、`default=false`）；Supabase 产品行已存在（`PayPal Vault (Returning Buyer)`，sort_order 13）
+- **核心差异（vs onetime）**：clientToken 带 `customerId`（仅 returningBuyer）+ `paypalCheckout.create({ autoSetDataUserIdToken: true })`；`loadPayPalSDK` 不手动设 `user-id-token`（会关闭 view/edit FI flow）；`fundingSource: PAYPAL`；UI 增加回头买家状态卡
+- **服务端**：自定义 Router（GET 需要 async `customer.find` + 条件 customerId）；POST `transaction.sale` **不传** `customer` / `customerId` / `storeInVaultOnSuccess`，避免重复入库；`orderId` 前缀 `DEMO-BT-VAULTRET-`
+- **降级**：customer 不存在 / 无 vaulted PayPal → 状态卡变警告 + 链接到 `websdk-jsv5-paypal-vault-without-purchase`（suffix 00008），按钮仍走普通 one-time，页面不 500
+- **Code review 修复**：锁定 PayPal 弹窗批准的金额/币种（`pendingAmount`/`pendingCurrency`；支付期间 amount input disabled；submit 不读 live 变量）；服务端非法金额改 400（不静默回落）；降级文案按 `customerExists` / `returningBuyer` 分支；`render()` 增加 catch；所有错误路径 `clearResult()`；币种切换 URL encode；补 GET/POST 日志
+- **测试**：用户明确不做自动测试；`node --check`（route + client JS + app.js）与 EJS compile/dry-render 通过；PVR1–PVR15 待用户人工实测，R1–R7 待回填 `docs/debug-log.md`
+- **无 SQL**：Supabase 行已由用户写入并核验
+
+**改动文件：**
+- `apps/demo-hub/src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js`（新建）
+- `apps/demo-hub/src/views/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.ejs`（新建）
+- `apps/demo-hub/src/public/js/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js`（新建）
+- `apps/demo-hub/src/app.js`（server-sdk 块挂载 1 行）
+- `apps/demo-hub/docs/req/braintree/2026-10-20-req-braintree-websdk-jsv5-paypal-vault-return-buyer.md`（新建）
+- `apps/demo-hub/docs/design/braintree/2026-10-20-design-be-braintree-websdk-jsv5-paypal-vault-return-buyer.md`（新建）
+- `apps/demo-hub/docs/design/braintree/2026-10-20-design-fe-braintree-websdk-jsv5-paypal-vault-return-buyer.md`（新建）
+- `apps/demo-hub/docs/plans/braintree/2026-10-20-plan-braintree-websdk-jsv5-paypal-vault-return-buyer-v1.md`（新建）
+- `apps/demo-hub/docs/test-cases.md`（新增 PVR1–PVR15，待用户实测）
+- `apps/demo-hub/docs/todos.md`（新增 PVR-1 ~ PVR-9）
+- `apps/demo-hub/docs/progress.md`（本条目）
+
+---
+
 ## 2026-09-11 — Braintree PayPal JS v5 Checkout with Vault demo（购买 + 入库）代码实现完成，待用户实测
 
 新增 `websdk-jsv5-paypal-vault-with-purchase`：**一次 PayPal 结账流程同时完成扣款 + 入库**。它与既有 `dropin-vault-with-purchase` 是**同一业务流程的两条 SDK 路径**（Drop-in vs v3 组件），与 `websdk-jsv5-paypal-vault-without-purchase` 的区别是**保留金额并扣款**（`flow: 'checkout'` 而非 `'vault'`）。

@@ -241,6 +241,20 @@ function liabilityOk(info) {
 
 ---
 
+### 规则 BT-9 — PayPal Returning customer experience（v3 组件）
+
+`websdk-jsv5-paypal-vault-return-buyer` 的实现约束：
+
+- 使用 **One-time Payments flow**（`flow: 'checkout'`），不是 `flow: 'vault'` / Checkout with Vault。
+- clientToken 必须带 `customerId`（该 customer 有 vaulted PayPal Billing Agreement）；只有 `returningBuyer` 成立时才带。
+- `braintree.paypalCheckout.create({ client, autoSetDataUserIdToken: true })`；**不要**手动设置 `loadPayPalSDK` 的 `dataAttributes: { 'user-id-token': ... }` —— Braintree 文档明确手动设置会关闭 view/edit FI flow（Change payment method）。
+- `paypal.Buttons` 只渲染 PayPal 钱包（`fundingSource: FUNDING.PAYPAL`）；Change payment method 链接出现在 PayPal 弹窗内部，不在页面上。
+- 服务端 `transaction.sale` 只用一个性 nonce；**不要**加 `storeInVaultOnSuccess`，也**不要**传 `customer` / `customerId`（避免重复入库；交易不关联 Braintree customer）。
+- 真实扣款必须锁定 `createOrder` 捕获的 `pendingAmount` / `pendingCurrency`；服务端非法金额返回 400，不静默回落。
+- 参考实现：`src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js`。
+
+---
+
 ### 文件速查（Braintree 调试）
 
 ```

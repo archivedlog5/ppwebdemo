@@ -267,8 +267,10 @@ Each payment product must have its own Express router file. File path mirrors th
 /paypal/jssdk-v6/vault          → routes/paypal/jssdk-v6/vault.js
 /paypal/jssdk-v5/paypal-button  → routes/paypal/jssdk-v5/paypal-button.js
 /paypal/jssdk-v5/acdc           → routes/paypal/jssdk-v5/acdc.js
-/braintree/web-sdk/dropin-ui    → routes/braintree/web-sdk/dropin-ui.js
-/braintree/web-sdk/hosted-fields→ routes/braintree/web-sdk/hosted-fields.js
+/braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
+/braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
+/braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js
+# Full Braintree server-sdk product list: apps/demo-hub/CLAUDE.md (includes websdk-jsv5-paypal-vault-return-buyer)
 /braintree/graphql/<product>    → routes/braintree/graphql/<product>.js (reserved)
 /stripe/stripe-js/<product>     → routes/stripe/stripe-js/<product>.js (reserved)
 /adyen/web-components/<product> → routes/adyen/web-components/<product>.js (reserved)
@@ -279,7 +281,7 @@ Each payment product must have its own Express router file. File path mirrors th
 | Level | Rule | Example |
 |-------|------|---------|
 | provider | lowercase, no hyphens | `paypal`, `braintree` |
-| sdk_version | lowercase + kebab-case | `jssdk-v6`, `web-sdk`, `graphql` |
+| sdk_version | lowercase + kebab-case | `jssdk-v6`, `server-sdk`, `graphql` |
 | product_key | lowercase + kebab-case | `paypal-button`, `acdc`, `apple-pay` |
 
 Rules:

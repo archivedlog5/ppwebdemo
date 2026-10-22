@@ -2,6 +2,33 @@
 
 ---
 
+## Braintree Web SDK + PayPal JS v5 Returning Customer Experience（回头买家）— websdk-jsv5-paypal-vault-return-buyer（2026-10-20）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer` · Braintree 沙盒 + PayPal 沙盒买家 `cwenup2025@personal.com` · 固定 Customer ID `demo-cust-00008` · USD/EUR + 金额控件 · 真实扣款 · **代码完成，浏览器实测待用户执行**（用户明确不做自动化测试）
+> ⚠️ repo 内第一次验证 PayPal Returning customer experience；R1–R7 均无既有实测结论（见 req §5）。
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| PVR1 | 页面初始渲染 | 进入 demo | 状态卡显示 `demo-cust-00008` / `cwenup2025@personal.com` / `DFKK3Z9G7P8D4` / ✓ Vaulted PayPal；Currency(USD/EUR) + Amount 控件；只渲染 PayPal 金色按钮 | ⏳ 待用户实测 |
+| PVR2 | 完整 returning-buyer 支付 | 点按钮 → 用 `cwenup2025@personal.com` 登录 → **弹窗内出现 Change payment method（R3）** → 可继续或更换资金来源 → 同意 → 回跳 | ✓ + status + transactionId + Payer ID；`#response-data` 展示完整 transaction | ⏳ 待用户实测 |
+| PVR3 | **R5** 同一 vaulted 买家 | 支付完成查看 transaction | `transaction.paypal.payerId = DFKK3Z9G7P8D4`；`paymentStatus = SALE_COMPLETED`（以实际字段为准） | ⏳ 待用户实测 |
+| PVR4 | **R6** 不重复入库 | 支付后 Control Panel → Vault → Customers → 搜 `demo-cust-00008` | PayPal 支付方式仍为 **1 个**（服务端未传 customer/customerId/storeInVaultOnSuccess） | ⏳ 待用户实测 |
+| PVR5 | 取消路径 | 弹窗内取消 | 显示「PayPal payment cancelled」info 提示（非错误样式；本页局部 `.result-msg.info`） | ⏳ 待用户实测 |
+| PVR6 | 金额变更 | 修改金额 → 再次支付 | `transaction.amount` 与 `lineItems.unitAmount` 为新金额（createOrder 每次读 DOM） | ⏳ 待用户实测 |
+| PVR7 | 币种切换 | USD → EUR（reload） | 按钮正常重新渲染；transaction 走 EUR merchantAccountId（BT-2，R7） | ⏳ 待用户实测 |
+| PVR8 | **R1/R2** data-user-id-token | 页面加载后 console 查看 `PayPal SDK script` 探针 | `data-user-id-token` 非空；`window.paypal.version` 可读 | ⏳ 待用户实测 |
+| PVR9 | 探针完整性 | console 核对 | `paypalCheckoutInstance` / createPayment opts / onApprove data / tokenizePayload / transaction 全部打印 | ⏳ 待用户实测 |
+| PVR10 | 降级：无 vaulted PayPal | 临时用无 vaulted PayPal 的 customer（或移除 BA）打开页面 | 显示警告 + 链接到 `websdk-jsv5-paypal-vault-without-purchase`；按钮仍走普通 one-time；页面不 500 | ⏳ 待用户实测 |
+| PVR11 | 降级：customer 不存在 | 临时改 `DEMO_CUSTOMER_ID` 为不存在值打开页面 | 警告显示 `Customer demo-cust-00008 was not found.`；clientToken 不带 customerId；页面不 500 | ⏳ 待用户实测 |
+| PVR12 | New Payment 复位 | 支付成功后点击 | 清空结果与 response-data，按钮可再次支付 | ⏳ 待用户实测 |
+| PVR13 | 首页卡片 | 重启 demo-hub 后访问首页 | Braintree 分组出现「PayPal Vault (Returning Buyer)」卡片（Supabase 行已存在） | ⏳ 待用户实测 |
+| PVR14 | 金额锁定 | 点按钮打开 PayPal 弹窗后，尝试修改 Amount | `#demo-amount` 已 disabled；扣款金额 = 弹窗批准的金额（`pendingAmount`），与 input 后续值无关 | ⏳ 待用户实测 |
+| PVR15 | 非法金额 | `POST /api/websdk-jsv5-paypal-vault-return-buyer/transaction` 传 `amount: "0"` / `"abc"` / `-1` | 400 `{ error: "invalid amount" }`；不调用 `transaction.sale`、不静默回落 10.00 | ⏳ 待用户实测 |
+
+**R4（`default=false`）：** 若 PVR2 的 Change payment method 不出现，手动把 `demo-cust-00008` 的 vaulted PayPal 设为 default 后复测；结论回填 `docs/debug-log.md`。
+
+---
+
 ## Braintree Web SDK + PayPal JS v5 Checkout with Vault（购买 + 入库）— websdk-jsv5-paypal-vault-with-purchase（2026-09-11）
 
 > 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-with-purchase` · Braintree 沙盒 + PayPal 沙盒买家账号 · 默认 Customer ID `demo-cust-00003` · USD/EUR + 金额控件 · 一次流程 = 扣款 + 入库 · **代码完成，浏览器实测待用户执行**（用户明确不做自动化测试）

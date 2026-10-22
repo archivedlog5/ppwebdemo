@@ -1,0 +1,254 @@
+<%- include('../../partials/header', {
+  title, provider, sdkVersion, currentProductKey, currentSdkVersion,
+  sidebarProducts, showSidebar
+}) %>
+
+<div class="sandbox-page">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-braintree">Braintree · server-sdk · PayPal Vault (Returning Buyer)</span>
+    <h1><%= title %></h1>
+    <p>Returning-customer experience — an already-vaulted buyer pays again with their saved PayPal account</p>
+  </div>
+
+  <div class="sandbox-card">
+    <div class="amount-row">
+      <div class="currency-group">
+        <label class="field-label" for="demo-currency">Currency</label>
+        <select id="demo-currency" class="currency-select" aria-label="Select currency">
+          <% ['USD', 'EUR'].forEach(function (c) { %>
+            <option value="<%= c %>" <%= currency === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="amount-group">
+        <label class="field-label" for="demo-amount">Amount</label>
+        <div class="amount-input-wrapper">
+          <input id="demo-amount" class="amount-input" type="text" inputmode="decimal"
+            value="<%= defaultAmount %>" placeholder="0.00" aria-label="Payment amount" />
+        </div>
+      </div>
+    </div>
+
+    <% if (returningBuyer) { %>
+    <div class="returning-buyer-card">
+      <div class="rb-header">
+        <span class="rb-badge">Returning buyer</span>
+        <span class="rb-status">✓ Vaulted PayPal account on file</span>
+      </div>
+      <div class="rb-grid">
+        <div class="rb-item">
+          <span class="rb-label">Customer ID</span>
+          <code><%= customerId %></code>
+        </div>
+        <div class="rb-item">
+          <span class="rb-label">PayPal email</span>
+          <code><%= vaultedPaypalEmail %></code>
+        </div>
+        <div class="rb-item">
+          <span class="rb-label">Payer ID</span>
+          <code><%= vaultedPayerId %></code>
+        </div>
+      </div>
+    </div>
+    <% } else { %>
+    <div class="returning-buyer-warning">
+      <% if (customerExists) { %>
+      <strong>No vaulted PayPal account found for <code><%= customerId %></code>.</strong>
+      The PayPal button will behave like a normal one-time checkout.
+      Vault a PayPal account first with
+      <a href="/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase">PayPal Vault (No Purchase)</a>
+      using suffix <code>00008</code>, then reload this page.
+      <% } else { %>
+      <strong>Customer <code><%= customerId %></code> was not found.</strong>
+      The PayPal button will behave like a normal one-time checkout.
+      Create/vault the customer first with
+      <a href="/braintree/server-sdk/websdk-jsv5-paypal-vault-without-purchase">PayPal Vault (No Purchase)</a>
+      using suffix <code>00008</code>, then reload this page.
+      <% } %>
+    </div>
+    <% } %>
+
+    <span class="sandbox-mode-badge" style="display:inline-block;margin-bottom:16px">⚡ Sandbox Mode</span>
+
+    <div class="integration-note">
+      <% if (returningBuyer) { %>
+      <p>
+        This page uses a <strong>client token generated with customer
+        <code><%= customerId %></code></strong> (which has a vaulted PayPal Billing Agreement)
+        and initializes Braintree <code>paypalCheckout</code> with
+        <code>autoSetDataUserIdToken: true</code>. The PayPal button runs the
+        <strong>One-time Payments flow</strong>. Inside the PayPal popup, the returning buyer can
+        use <strong>Change payment method</strong> to pick a different funding source, or simply
+        continue with the saved one. After approval, the nonce is tokenized and charged via
+        server-side <code>transaction.sale</code>.
+      </p>
+      <% } else { %>
+      <p>
+        This page fell back to the standard <strong>One-time Payments flow</strong> because no
+        vaulted PayPal account is available for <code><%= customerId %></code>. The PayPal button
+        still charges the buyer via server-side <code>transaction.sale</code>. The
+        returning-customer <strong>Change payment method</strong> experience requires a vaulted
+        PayPal Billing Agreement.
+      </p>
+      <% } %>
+    </div>
+
+    <div id="paypal-button-container"></div>
+
+    <button id="reset-btn" class="pay-btn pay-btn-braintree" type="button" style="display:none">New Payment</button>
+
+    <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
+    <pre id="response-data" style="display:none;margin-top:8px;padding:10px 14px;border-radius:6px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--fg-muted);white-space:pre-wrap;word-break:break-all;max-height:280px;overflow-y:auto"></pre>
+
+    <% if (returningBuyer) { %>
+    <div class="test-hint">
+      PayPal sandbox test: sign in with the buyer that owns the vaulted Billing Agreement
+      (<strong><%= vaultedPaypalEmail || 'the vaulted PayPal account' %></strong>) → inside the PayPal popup,
+      look for the <strong>Change payment method</strong> link → approve → review the result
+    </div>
+    <% } else { %>
+    <div class="test-hint">
+      PayPal sandbox test: click the button → sign in with a PayPal sandbox buyer account →
+      approve → review the result (standard one-time checkout; no returning-customer experience)
+    </div>
+    <% } %>
+  </div>
+</div>
+
+<style>
+  /* ── 集成说明 ─────────────────────────────────────────────────────── */
+  .integration-note {
+    margin-bottom: 16px;
+    padding: 10px 14px;
+    border: 1px solid rgba(168, 85, 247, 0.25);
+    border-radius: 8px;
+    background: rgba(168, 85, 247, 0.06);
+  }
+  .integration-note p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .integration-note code {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    color: var(--fg, #e2e8f0);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* ── 回头买家状态卡 ─────────────────────────────────────────────────── */
+  .returning-buyer-card {
+    margin-bottom: 16px;
+    padding: 14px 16px;
+    border: 1px solid rgba(34, 197, 94, 0.3);
+    border-radius: 8px;
+    background: rgba(34, 197, 94, 0.06);
+  }
+  .rb-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .rb-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #22c55e;
+    background: rgba(34, 197, 94, 0.12);
+    border: 1px solid rgba(34, 197, 94, 0.35);
+  }
+  .rb-status {
+    font-size: 12px;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .rb-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 8px 16px;
+  }
+  .rb-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+  .rb-label {
+    font-size: 10px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .rb-item code {
+    font-family: var(--font-mono, monospace);
+    font-size: 12px;
+    color: var(--fg, #e2e8f0);
+    word-break: break-all;
+  }
+
+  /* ── 无 vaulted PayPal 的降级提示 ───────────────────────────────────── */
+  .returning-buyer-warning {
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid rgba(245, 158, 11, 0.35);
+    border-radius: 8px;
+    background: rgba(245, 158, 11, 0.08);
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--fg-muted, #94a3b8);
+  }
+  .returning-buyer-warning strong {
+    color: var(--fg, #e2e8f0);
+  }
+  .returning-buyer-warning code {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    color: var(--fg, #e2e8f0);
+    background: rgba(255, 255, 255, 0.06);
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  .returning-buyer-warning a {
+    color: #f59e0b;
+    text-decoration: underline;
+  }
+  .returning-buyer-warning a:hover {
+    color: #fbbf24;
+  }
+
+  /* ── 取消提示（全局仅有 success/error 变体；info 为本页局部定义） ──── */
+  .result-msg.info {
+    display: block;
+    background: rgba(148, 163, 184, 0.08);
+    color: var(--fg-muted, #94a3b8);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+  }
+</style>
+
+<script>
+  window.DEMO = {
+    clientToken: <%- JSON.stringify(clientToken) %>,
+    amount: <%- JSON.stringify(defaultAmount) %>,
+    currency: <%- JSON.stringify(currency) %>,
+    customerId: <%- JSON.stringify(customerId) %>,
+    returningBuyer: <%= returningBuyer ? 'true' : 'false' %>,
+    customerEmail: <%- JSON.stringify(vaultedPaypalEmail || '') %>,
+    urls: {
+      transaction: '/braintree/server-sdk/api/websdk-jsv5-paypal-vault-return-buyer/transaction',
+    },
+  }
+</script>
+<script src="https://js.braintreegateway.com/web/3.144.0/js/client.min.js"></script>
+<script src="https://js.braintreegateway.com/web/3.144.0/js/paypal-checkout.min.js"></script>
+<script src="/js/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js"></script>
+
+<%- include('../../partials/footer', { showSidebar }) %>

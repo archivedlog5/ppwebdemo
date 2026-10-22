@@ -296,8 +296,10 @@ ui-ux-pro-max        → 作为 UI/UX 专家设计页面（50+ 风格、161 色�
 /paypal/jssdk-v6/vault          → routes/paypal/jssdk-v6/vault.js
 /paypal/jssdk-v5/paypal-button  → routes/paypal/jssdk-v5/paypal-button.js
 /paypal/jssdk-v5/acdc           → routes/paypal/jssdk-v5/acdc.js
-/braintree/web-sdk/dropin-ui    → routes/braintree/web-sdk/dropin-ui.js
-/braintree/web-sdk/hosted-fields→ routes/braintree/web-sdk/hosted-fields.js
+/braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
+/braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
+/braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js
+# Braintree server-sdk 完整产品列表见 apps/demo-hub/CLAUDE.md（含 websdk-jsv5-paypal-vault-return-buyer）
 /braintree/graphql/<product>    → routes/braintree/graphql/<product>.js（预留）
 /stripe/stripe-js/<product>     → routes/stripe/stripe-js/<product>.js（预留）
 /adyen/web-components/<product> → routes/adyen/web-components/<product>.js（预留）
@@ -308,7 +310,7 @@ ui-ux-pro-max        → 作为 UI/UX 专家设计页面（50+ 风格、161 色�
 | 层级        | 规则              | 示例                                 |
 | ----------- | ----------------- | ------------------------------------ |
 | provider    | 小写，无连字符    | `paypal`, `braintree`                |
-| sdk_version | 小写 + kebab-case | `jssdk-v6`, `web-sdk`, `graphql`     |
+| sdk_version | 小写 + kebab-case | `jssdk-v6`, `server-sdk`, `graphql`   |
 | product_key | 小写 + kebab-case | `paypal-button`, `acdc`, `apple-pay` |
 
 规则：

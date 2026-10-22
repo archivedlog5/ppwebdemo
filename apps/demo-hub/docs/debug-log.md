@@ -2,6 +2,53 @@
 
 ---
 
+## 2026-10-20 — websdk-jsv5-paypal-vault-return-buyer — 实现前核验（支付流程未实测）
+
+**状态：** 代码完成；GET 侧前置条件已用沙盒只读查询核验；完整 returning-buyer 支付 / Change payment method 待用户实测（R1–R7）。
+
+### 已确认（2026-10-20）
+
+| 项 | 结论 |
+|----|------|
+| `demo-cust-00008` 存在 | ✅ `customer.find` 成功 |
+| `customer.paypalAccounts` | ✅ `Array.isArray = true`，长度 1；item 为 `PayPalAccount` |
+| vaulted PayPal 字段 | `billingAgreementId = B-8UH79414KM479752B`、`payerId = DFKK3Z9G7P8D4`、`email = cwenup2025@personal.com`、`revokedAt = null`、`default = false` |
+| `clientToken.generate({ customerId, merchantAccountId })` | ✅ USD / EUR 两个 MID 均成功；解码 token 见 `hasCustomer = true`，`merchantAccountId` 分别为 USD/EUR MID |
+| `autoSetDataUserIdToken` | ✅ 存在于 `paypal-checkout.min.js` 3.144.0；bundle 从 create options 读取 `Boolean(e.autoSetDataUserIdToken)`，并在条件满足时给 PayPal script 设置 `data-user-id-token` |
+| `loadPayPalSDK` 的 `user-id-token` | ⚠️ 不手动设置：bundle 文档注明手动设置会关闭 view/edit FI flow（Change payment method） |
+| EJS 模板 | ✅ `ejs.compile` 通过；用 mock 数据 dry-render（returning / fallback 两分支）均通过 |
+| 路由模块 | ✅ `require` 成功，router stack = 2（GET + POST）；`app.js` 全量 require 成功 |
+
+### 待用户实测（不预填结论）
+
+- **R1**：`autoSetDataUserIdToken` 是否在真实页面被接受（探针看 `data-user-id-token`）
+- **R2**：PayPal script 是否带 `data-user-id-token`
+- **R3**：PayPal 弹窗内是否出现 **Change payment method**
+- **R4**：vaulted PayPal `default=false` 是否影响识别（若 R3 失败，手动设 default 后复测）
+- **R5**：`transaction.paypal` 字段结构 / `payerId` 是否等于 `DFKK3Z9G7P8D4`
+- **R6**：不传 `customer` / `customerId` 的 sale 是否无副作用（customer 名下 PayPal 方式仍为 1）
+- **R7**：EUR 币种下 vaulted PayPal 是否能完成扣款
+
+### 实现备注
+
+- 服务端 `transaction.sale` **不传** `customer` / `customerId` / `storeInVaultOnSuccess`：returning buyer 身份由 clientToken + `autoSetDataUserIdToken` 建立；交易只用一个性 nonce。这样避免重复入库，代价是 transaction 不关联 Braintree customer（若后续需要关联，需先加探针确认不重复入库）。
+- `fundingSource: window.paypal.FUNDING.PAYPAL` + `disable-funding: venmo,paylater,card,...`：只保留 PayPal 钱包按钮。
+- `orderId` 前缀 `DEMO-BT-VAULTRET-`；`payerPhone` 按 BT-6 剥非数字。
+
+### Code review 修复（2026-10-20）
+
+- **金额锁定（Important）**：`createOrder` 校验金额并捕获 `pendingAmount`/`pendingCurrency`；`submitTransaction` 只用这一份，支付期间 `#demo-amount` disabled；服务端非法金额改 400 `invalid amount`（不静默回落）。
+- 降级文案按 `customerExists` / `returningBuyer` 分支：无 vaulted 与 customer 不存在是两条不同文案；integration note / test hint / 成功文案只有在 returningBuyer 时才提 returning-customer。
+- `render()` 增加 `.catch`；`clearResult()` 统一清理错误路径的旧成功数据；币种切换 URL 使用 `encodeURIComponent`；GET/POST 补充诊断日志。
+
+**影响文件：**
+- `src/routes/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js`（新建）
+- `src/views/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.ejs`（新建）
+- `src/public/js/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer.js`（新建）
+- `src/app.js`（挂载 1 行）
+
+---
+
 ## 2026-09-11 — websdk-jsv5-paypal-vault-without-purchase — PayPal 电话带格式致 customer.create 报 "International phone national number is invalid."（已修复）
 
 **状态：** 根因已确认（沙盒复现脚本逐字命中报错）并修复；页面端由用户手工复测。

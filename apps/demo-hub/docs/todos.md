@@ -1,6 +1,24 @@
 # demo-hub — Todos
 
-最后更新：2026-09-11（Braintree PayPal JS v5 Checkout with Vault demo 代码完成，待用户实测）
+最后更新：2026-10-20（Braintree PayPal JS v5 Returning Customer Experience demo 代码完成，待用户实测）
+
+---
+
+## Braintree Web SDK + PayPal JS v5 Returning Customer Experience（回头买家）（2026-10-20）
+
+> 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer`
+> 文档：`docs/req/braintree/2026-10-20-req-...md` · `docs/design/braintree/2026-10-20-design-{fe,be}-...md` · `docs/plans/braintree/2026-10-20-plan-...-v1.md`
+> ⚠️ repo 内第一次验证 PayPal Returning customer experience；R1–R7 留白，待实测回填 `docs/debug-log.md`
+
+- [x] **PVR-1** — brainstorm 需求确认（v3 组件路径、真实扣款、固定 `demo-cust-00008`、状态卡、USD/EUR + 金额）
+- [x] **PVR-2** — req / design（fe+be）/ plan 四份文档（2026-10-20）
+- [x] **PVR-3** — 自定义路由 `websdk-jsv5-paypal-vault-return-buyer.js`（GET find-first + 条件 customerId；POST `transaction.sale` 不传 customer/customerId/storeInVaultOnSuccess）
+- [x] **PVR-4** — EJS 视图（onetime 布局 + 回头买家状态卡/降级警告；`window.DEMO` 注入 clientToken + returningBuyer + customerEmail）
+- [x] **PVR-5** — 客户端 JS（`autoSetDataUserIdToken: true` + `fundingSource: PAYPAL` + `loadPayPalSDK` + 探针）
+- [x] **PVR-6** — `app.js` 挂载（加 1 行）
+- [x] **PVR-7** — `node --check` 语法校验 + EJS compile 通过（**非自动测试**）
+- [ ] **PVR-8** — 浏览器实测（完整 returning-buyer 支付 / Change payment method / 取消 / 金额锁定 / 币种 / 降级 / 探针），PVR1–PVR15 回填 `docs/test-cases.md`；R1–R7 结论回填 `docs/debug-log.md`
+- [ ] **PVR-9** — 实测后更新 `docs/progress.md` / `docs/todos.md`
 
 ---
 
