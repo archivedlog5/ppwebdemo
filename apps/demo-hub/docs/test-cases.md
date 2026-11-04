@@ -2,6 +2,28 @@
 
 ---
 
+## PayPal JSSDK v5 Webhook Listener & Display（2026-11-04）
+
+> 路由：`/paypal/jssdk-v5/webhook-listener`（POST）· `/paypal/jssdk-v5/webhook-display`（GET）· 数据文件 `apps/demo-hub/data/webhooks/webhooks.jsonl`
+> **代码完成，仅做过 `node --check` 与 `path.resolve` 校验**；真实 PayPal webhook 端到端待用户实测
+> 修复记录见 `docs/debug-log.md` 2026-11-04（raw body 被 `express.json()` 抢先解析 / `PROJECT_ROOT` off-by-one）
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| WHL1 | 接收 webhook | PayPal Developer Dashboard 发送测试事件，或真实支付触发 | 日志打印 `Webhook ID: WH-xxx, Event: PAYMENT.CAPTURE.COMPLETED`；不出现 `[object Object]`；进程不崩 | ⏳ 待用户实测 |
+| WHL2 | 签名验证成功 | 同上，`.env` 的 `WEBHOOK_ID` 与 Dashboard 订阅一致 | 日志 `Verification: SUCCESS`；jsonl 记录 `verification.status = "SUCCESS"` | ⏳ 待用户实测 |
+| WHL3 | 签名验证失败 | 临时把 `WEBHOOK_ID` 改成错误值后触发 | `Verification: FAILURE` + 错误详情；HTTP 仍返回 200；进程不崩 | ⏳ 待用户实测 |
+| WHL4 | 落盘路径 | 触发 webhook 后查看 `apps/demo-hub/data/webhooks/` | 追加写入 `/opt/node/ppwebdemo/apps/demo-hub/data/webhooks/webhooks.jsonl`（不是 `/opt/node/apps/...`） | ⏳ 待用户实测 |
+| WHL5 | 缺 `paypal-*` 头 | `curl -X POST .../webhook-listener -H "Content-Type: application/json" -d '{"id":"WH-test","event_type":"TEST"}'` | `FAILURE — Missing required PayPal headers`；200；进程不崩 | ⏳ 待用户实测 |
+| WHL6 | 缺 `WEBHOOK_ID` | 临时清空 `.env` 的 `WEBHOOK_ID` 后触发 | `FAILURE — WEBHOOK_ID not configured in .env`；200；记录照常写入 | ⏳ 待用户实测 |
+| WHD1 | 列表渲染 | 访问 `/paypal/jssdk-v5/webhook-display` | 按时间倒序展示：event_type / received_at / SUCCESS·FAILURE 徽标 / Webhook ID | ⏳ 待用户实测 |
+| WHD2 | 详情展开 | 点击某条的 `View full payload` | 展开完整 JSON（headers + body + verification） | ⏳ 待用户实测 |
+| WHD3 | 空状态 | 临时重命名 jsonl 后访问页面 | 显示 `No webhooks received yet.`，页面不 500 | ⏳ 待用户实测 |
+| WHD4 | 历史数据 | 迁移后访问页面 | 旧位置复制来的 6 条记录正常展示（验证 PROJECT_ROOT 已修正） | ⏳ 待用户实测 |
+| WHD5 | 响应式 | 窗口缩到 < 640px | `.webhook-item` 不溢出、内容可读 | ⏳ 待用户实测 |
+
+---
+
 ## Braintree Web SDK + PayPal JS v5 Returning Customer Experience（回头买家）— websdk-jsv5-paypal-vault-return-buyer（2026-10-20）
 
 > 路由：`/braintree/server-sdk/websdk-jsv5-paypal-vault-return-buyer` · Braintree 沙盒 + PayPal 沙盒买家 `cwenup2025@personal.com` · 固定 Customer ID `demo-cust-00008` · USD/EUR + 金额控件 · 真实扣款 · **代码完成，浏览器实测待用户执行**（用户明确不做自动化测试）

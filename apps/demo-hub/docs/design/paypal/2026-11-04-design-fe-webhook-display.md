@@ -42,3 +42,15 @@
 - Table: horizontal scroll on mobile (< 640px)
 - Modal: full-width on mobile, 900px max on desktop
 - Tabs: scroll horizontally if needed
+
+## Data Source
+
+- Reads `apps/demo-hub/data/webhooks/webhooks.jsonl` — the same file the listener appends to
+- `PROJECT_ROOT` = `path.resolve(__dirname, "../../../../../..")` (**6 levels** up from `src/routes/paypal/jssdk-v5/`) → repo root
+- Missing file → `ENOENT` is swallowed, page renders the empty state (no 500)
+
+## Implementation Notes (2026-11-04)
+
+- Implemented **server-side** in EJS; no static display JS. Only `/js/theme.js` and `/js/collapse.js` are loaded.
+- Detail view uses native `<details>` + `<pre>` instead of the modal with tabs described above (simpler; the design above is superseded on this point).
+- Verification badge: `hook.verification.status === 'SUCCESS'` → green, otherwise red.

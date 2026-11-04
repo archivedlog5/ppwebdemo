@@ -104,6 +104,8 @@
 //   D2：mapShipping 复制到本文件（不动 pui.js，不抽公共文件，规则 1）
 //   D3：辅助函数（formatPhone/getAddressSummary/validateFields/setActive/markVisited 等）复制到 fastlane-fp.js（产品自包含）
 //   全程 inspect/probe console.log：Fastlane init / lookupCustomerByEmail / triggerAuthenticationFlow / FastlaneCardComponent / getPaymentToken / showShippingAddressSelector / showCardSelector / isEligible / show() / create-order 响应 / return capture 响应
+// webhook-listener.js   — POST /webhook-listener（首页隐藏）；express.raw 必须排在全局 express.json 之前（app.js 已排好），否则 req.body 是对象导致 "[object Object]" 崩溃；验证后追加写 <repo>/apps/demo-hub/data/webhooks/webhooks.jsonl（PROJECT_ROOT 为 6 级）
+// webhook-display.js    — GET /webhook-display；服务端渲染读同一 jsonl（PROJECT_ROOT 同为 6 级，两处必须同步改，否则页面恒为空）
 ```
 
 ---

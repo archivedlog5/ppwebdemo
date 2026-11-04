@@ -2,6 +2,68 @@
 
 ---
 
+## 2026-11-04 — webhook-listener / webhook-display — 两处致命问题（均已修复）
+
+**状态：** 两处根因均已确认并修复，`node --check` 通过；真实 PayPal webhook 端到端验证待用户执行。
+
+### 问题 1：raw body 被全局 `express.json()` 抢先解析 → `JSON.parse` 抛错 → 进程崩溃
+
+**现象：**
+
+```
+[webhook-listener] Webhook ID: unknown, Event: unknown
+SyntaxError: "[object Object]" is not valid JSON
+    at verifyWithPayPal (.../webhook-listener.js:51:25)
+[nodemon] app crashed
+```
+
+**根因：** `app.js` 开头全局挂了 `app.use(express.json())`（原第 14 行），而 `express.raw()` 挂载在它之后（第 20 行）。body-parser 有 `req._body` 守卫：请求已被 `express.json()` 解析后，`express.raw()` 直接跳过，**不会**重新读取流，`req.body` 保持为 JS 对象。
+
+完整链路：
+
+1. `express.json()` 把 body 解析成对象 → `req.body = {...}`
+2. `express.raw()` 被 `req._body` 挡掉 → `req.body` 仍是对象
+3. `webhook-listener.js` 的 `req.body.toString("utf-8")` → `"[object Object]"`
+4. 路由内 `JSON.parse(rawBody)` 失败被 catch → 故日志显示 `Webhook ID: unknown`
+5. `verifyWithPayPal()` 内 `JSON.parse(rawBody)` **在 try 块外** → 抛 `SyntaxError`
+6. async 路由 handler 无 try/catch → Express 4 不处理 async 抛错 → Node 22 将 unhandled rejection 视为致命 → 进程退出、nodemon 重启
+
+**修复：** 删除 `app.js` 顶部重复的 `express.json()`（第 23 行原本已有一个，位于 webhook 路由之后）。中间件顺序变为：
+
+```
+urlencoded → static → express.raw(webhook) → webhook 路由 → express.json() → hostname 中间件 → 业务路由
+```
+
+**未修复（用户决定暂不处理）：** `webhook-listener.js` 的 `JSON.parse(rawBody)` 与 `getCNToken()` 仍在 `try` 外。非 `application/json` content-type 或 token 获取失败时进程仍会崩溃。加固建议：`JSON.parse` 移入 `try` + 整个 handler 包 `try/catch`（异常时仍返回 200，避免 PayPal 重试风暴）。
+
+### 问题 2：`PROJECT_ROOT` off-by-one，数据写到 `/opt/node/apps/...`
+
+**现象：** 数据文件落在 `/opt/node/apps/demo-hub/data/webhooks/webhooks.jsonl`，预期 `/opt/node/ppwebdemo/apps/demo-hub/data/webhooks/webhooks.jsonl`。
+
+**根因：** `path.resolve(__dirname, "../../../../../../..")` 是 **7 级**。从 `apps/demo-hub/src/routes/paypal/jssdk-v5` 上退 7 层落到 `/opt/node`；仓库根 `/opt/node/ppwebdemo` 只需 6 级。
+
+```
+7 levels -> /opt/node
+6 levels -> /opt/node/ppwebdemo
+```
+
+**修复：** `webhook-listener.js` 与 `webhook-display.js` 均改为 6 级（`../../../../../..`）。display 必须同步修改，否则它读的仍是旧位置，页面恒为空。
+
+**数据迁移：** 旧位置 6 条记录（18438 字节）复制到 `apps/demo-hub/data/webhooks/webhooks.jsonl`，旧文件保留。
+
+### 实现备注
+
+- 监听端点在没有任何 `paypal-*` 头时返回 `FAILURE: Missing required PayPal headers`，仍回 200。
+- 未配置 `WEBHOOK_ID` 时返回 `FAILURE: WEBHOOK_ID not configured in .env`，仍回 200。
+- `apps/demo-hub/data/webhooks/` 未加入 `.gitignore`（demo-hub 目前没有 `.gitignore` 文件），该数据目录处于 untracked 状态。
+
+**影响文件：**
+- `apps/demo-hub/src/app.js`
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/webhook-listener.js`
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/webhook-display.js`
+
+---
+
 ## 2026-10-20 — websdk-jsv5-paypal-vault-return-buyer — 实现前核验（支付流程未实测）
 
 **状态：** 代码完成；GET 侧前置条件已用沙盒只读查询核验；完整 returning-buyer 支付 / Change payment method 待用户实测（R1–R7）。

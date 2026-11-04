@@ -2,6 +2,32 @@
 
 ---
 
+## 2026-11-04 — PayPal JSSDK v5 Webhook Listener & Display — 代码完成 + 两处致命问题修复
+
+新增 `webhook-listener`（POST，首页隐藏）与 `webhook-display`（GET）：PayPal webhook → listener 回传 `verify-webhook-signature` 校验 → 追加写入 JSON Lines；display 读取同一文件，服务端渲染列表 + 原生 `<details>` 查看完整 payload。
+
+- **修复 1（进程崩溃）**：全局 `express.json()` 排在 `express.raw()` 之前，webhook 的 `req.body` 已被解析成对象 → `"[object Object]"` → `verifyWithPayPal()` 中 **try 块外**的 `JSON.parse` 抛错 → async 路由 handler 未捕获 → Node 22 将 unhandled rejection 视为致命 → 进程退出。删除 `app.js` 顶部重复的 `express.json()`（第 23 行已有），raw 中间件现位于所有 JSON 解析之前。
+- **修复 2（路径 off-by-one）**：`PROJECT_ROOT` 默认值退了 **7 级** → `/opt/node`，数据写到 `/opt/node/apps/demo-hub/data/webhooks/`。listener + display 均改为 6 级 → `/opt/node/ppwebdemo`；display 不同步修改会读不到 listener 写的数据（页面恒为空）。
+- **数据迁移**：旧位置 6 条记录（18438 字节）复制到 `apps/demo-hub/data/webhooks/webhooks.jsonl`，旧文件保留。
+- **验证**：三文件 `node --check` 通过；`path.resolve` 实测 6 级解析正确；真实 PayPal webhook 端到端 + display 展示待用户实测（`docs/test-cases.md` WHL/WHD）。
+- **遗留**：`webhook-listener.js` 的 `JSON.parse` / `getCNToken()` 仍在 try 外（用户选择暂不加固）；`apps/demo-hub/data/webhooks/` 未加入 `.gitignore`（demo-hub 无 `.gitignore` 文件）。
+
+**改动文件：**
+- `apps/demo-hub/src/app.js`（删除重复 `express.json()`）
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/webhook-listener.js`（PROJECT_ROOT 7 → 6 级）
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/webhook-display.js`（PROJECT_ROOT 7 → 6 级）
+- `apps/demo-hub/data/webhooks/webhooks.jsonl`（新增，从旧位置复制）
+- `apps/demo-hub/docs/debug-log.md`（2026-11-04 问题记录）
+- `apps/demo-hub/docs/progress.md`（本条目）
+- `apps/demo-hub/docs/todos.md`（WH 清单）
+- `apps/demo-hub/docs/test-cases.md`（WHL/WHD 用例）
+- `apps/demo-hub/docs/design/paypal/2026-11-04-design-be-webhook-listener.md`（补充中间件顺序 + 路径解析）
+- `apps/demo-hub/docs/design/paypal/2026-11-04-design-fe-webhook-display.md`（补充数据来源）
+- `apps/demo-hub/docs/superpowers/plans/2026-11-04-paypal-webhook-listener-display.md`（实施状态）
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/CLAUDE.md`（路由备注）
+
+---
+
 ## 2026-10-20 — Braintree PayPal JS v5 Returning Customer Experience（回头买家）代码实现完成，待用户实测
 
 新增 `websdk-jsv5-paypal-vault-return-buyer`：用 v3 `paypalCheckout` 组件 + PayPal JS SDK v5 实现**已 vault 买家的 Returning customer experience**。买家在 PayPal 弹窗内可通过 **Change payment method** 更换资金来源，确认后完成真实 `transaction.sale` 扣款。

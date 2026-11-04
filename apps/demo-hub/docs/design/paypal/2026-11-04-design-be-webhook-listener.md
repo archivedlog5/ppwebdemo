@@ -17,6 +17,26 @@
 3. Parse JSON body (graceful fallback on parse error)
 4. Extract webhook ID and event_type from body
 
+## Middleware Ordering (critical)
+
+`express.raw()` **must** be mounted before any global `express.json()`. body-parser skips a parser when `req._body` is already set, so a JSON parser mounted earlier turns `req.body` into an object and the raw Buffer is never available (`req.body.toString()` → `"[object Object]"` → `JSON.parse` throws).
+
+Required order in `src/app.js`:
+
+1. `express.urlencoded()` / `express.static()`
+2. `app.use("/paypal/jssdk-v5/webhook-listener", express.raw({ type: "application/json" }))`
+3. webhook listener router
+4. `app.use(express.json())`
+5. all other routes
+
+**Known limitation (2026-11-04, not fixed):** `JSON.parse(rawBody)` and `getCNToken()` in `webhook-listener.js` are outside the `try`. A non-JSON content type or a token failure still rejects the async handler, and Node 22 treats the unhandled rejection as fatal (Express 4 does not catch async errors). Hardening idea: move `JSON.parse` inside `try` and wrap the whole handler, always answering 200.
+
+## Path Resolution
+
+- `PROJECT_ROOT = process.env.PROJECT_ROOT || path.resolve(__dirname, "../../../../../..")` — **6 levels** up from `src/routes/paypal/jssdk-v5/` = repo root
+- 7 levels resolves to `/opt/node` (the off-by-one wrote data to `/opt/node/apps/demo-hub/data/webhooks/`)
+- `webhook-listener.js` and `webhook-display.js` must use the same depth, otherwise the display page reads an empty file
+
 ## Verification (Postback)
 
 - **Endpoint**: `https://api.sandbox.paypal.com/v1/notifications/verify-webhook-signature`

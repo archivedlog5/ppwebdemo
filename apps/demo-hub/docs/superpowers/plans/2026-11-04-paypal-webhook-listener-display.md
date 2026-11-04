@@ -8,6 +8,27 @@
 
 **Tech Stack:** Node.js, Express, EJS, Vanilla JS, Supabase (product config), PayPal REST API (verify-webhook-signature)
 
+## Implementation Status (2026-11-04)
+
+- [x] Task 1 Step 1 — `apps/demo-hub/data/webhooks/` created
+- [ ] Task 1 Step 2 — `.gitignore` **not done** (demo-hub has no `.gitignore`; `data/webhooks/` is currently untracked)
+- [x] Task 2 — `webhook-listener.js` created + mounted
+- [x] Task 3 — `webhook-display.js` created + mounted
+- [x] Task 4 — `webhook-display.ejs` created (server-side list + native `<details>` payload view)
+- [ ] Task 5 — static display JS **not created** (detail view is server-rendered; no modal)
+- [x] Task 6 — CSS added to `src/public/css/sandbox.css`
+- [ ] Task 7 — Supabase rows (`webhook-listener` / `webhook-display`): not verified in this session
+- [ ] Task 8 — `.env.example`: `WEBHOOK_ID` not added yet (`.env` itself has it)
+- [ ] Task 9 — end-to-end test: pending (see `docs/test-cases.md` WHL/WHD)
+- [ ] Task 10 — PayPal dashboard subscription: pending
+
+**Post-implementation fixes (2026-11-04):**
+
+1. **Process crash** — the global `express.json()` at the top of `src/app.js` consumed the body before `express.raw()`, so `req.body` was an object → `req.body.toString()` = `"[object Object]"` → `JSON.parse` outside the `try` in `verifyWithPayPal()` threw → unhandled rejection in the async route handler → Node 22 exited. Fix: removed the duplicate `express.json()` so `express.raw()` runs first.
+2. **`PROJECT_ROOT` off-by-one** — `path.resolve(__dirname, "../../../../../../..")` is 7 levels → `/opt/node`; corrected to 6 levels → `/opt/node/ppwebdemo` in both listener and display (existing data copied from the old location).
+
+Details: `docs/debug-log.md` 2026-11-04.
+
 ## Global Constraints
 
 - Follow existing demo-hub routing convention: `/{provider}/{sdk_version}/{product_key}`

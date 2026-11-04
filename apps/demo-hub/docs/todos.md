@@ -1,6 +1,24 @@
 # demo-hub — Todos
 
-最后更新：2026-10-20（Braintree PayPal JS v5 Returning Customer Experience demo 代码完成，待用户实测）
+最后更新：2026-11-04（PayPal JSSDK v5 Webhook Listener & Display 代码完成 + 两处致命问题修复）
+
+---
+
+## PayPal JSSDK v5 Webhook Listener & Display（2026-11-04）
+
+> 路由：`/paypal/jssdk-v5/webhook-listener`（POST，首页隐藏）· `/paypal/jssdk-v5/webhook-display`（GET，首页可见）
+> 文档：`docs/design/paypal/2026-11-04-design-{be,fe}-webhook-*.md` · `docs/superpowers/plans/2026-11-04-paypal-webhook-listener-display.md`
+
+- [x] **WH-1** — 设计文档 be/fe + plan/spec（2026-11-04）
+- [x] **WH-2** — `webhook-listener.js`（raw body + postback 验证 + JSONL 追加写）
+- [x] **WH-3** — `webhook-display.js` + `webhook-display.ejs`（服务端渲染列表 + `<details>` 查看完整 payload）
+- [x] **WH-4** — `app.js` 挂载：`express.raw` 必须排在全局 `express.json()` 之前
+- [x] **WH-5** — 修复崩溃：删除顶部重复的 `express.json()`（详见 `docs/debug-log.md` 2026-11-04）
+- [x] **WH-6** — 修复路径：`PROJECT_ROOT` 7 → 6 级（listener + display），数据迁移到仓库路径
+- [ ] **WH-7** — Supabase `demohub.products` 两行（listener `enabled=false` / display `enabled=true`）— plan Task 7，本会话未核实
+- [ ] **WH-8** — `.env.example` 补 `WEBHOOK_ID`（plan Task 8）；`.env` 本身已配置
+- [ ] **WH-9** — 端到端实测：PayPal 真实 webhook 触发 → 日志出现真实 Webhook ID/Event → jsonl 落盘 → display 展示；结果回填 `docs/test-cases.md`（WHL/WHD）
+- [ ] **WH-10** — （可选）demo-hub 目前没有 `.gitignore`，`data/webhooks/` 处于 untracked 状态
 
 ---
 
