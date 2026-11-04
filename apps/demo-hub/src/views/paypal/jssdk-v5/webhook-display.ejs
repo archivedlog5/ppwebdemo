@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= pageTitle %> — payment_playground</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/sandbox.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+
+<nav class="topbar" role="navigation" aria-label="Main navigation">
+  <a href="/" class="topbar-logo" aria-label="payment_playground home">
+    payment<span class="accent">_</span>playground
+    <span class="env-badge">SANDBOX</span>
+  </a>
+  <button
+    class="theme-toggle"
+    id="theme-toggle"
+    type="button"
+    aria-label="Switch to light mode">
+    ☀ Light
+  </button>
+</nav>
+
+<div class="sandbox-page" style="max-width: 1200px; margin: 0 auto; padding: 24px;">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-paypal">PayPal · JSSDK v5 · Webhook Display</span>
+    <h1><%= pageTitle %></h1>
+    <p>Real-time webhook events received from PayPal sandbox</p>
+  </div>
+
+  <div class="sandbox-card">
+    <% if (webhooks && webhooks.length > 0) { %>
+      <div class="webhook-list">
+        <% webhooks.forEach(function(hook) { %>
+          <div class="webhook-item">
+            <div class="webhook-header">
+              <span class="webhook-event-type"><%= hook.event_type %></span>
+              <span class="webhook-time"><%= new Date(hook.received_at).toLocaleString() %></span>
+              <span class="webhook-verification <%= hook.verification?.status === 'SUCCESS' ? 'success' : 'failure' %>">
+                <%= hook.verification?.status || 'UNKNOWN' %>
+              </span>
+            </div>
+            <div class="webhook-id">Webhook ID: <%= hook.id %></div>
+            <details class="webhook-details">
+              <summary>View full payload</summary>
+              <pre class="webhook-json"><%= JSON.stringify(hook, null, 2) %></pre>
+            </details>
+          </div>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <div class="empty-state">
+        <p>No webhooks received yet.</p>
+        <p>Send a test webhook from the PayPal Developer Dashboard to see events here.</p>
+      </div>
+    <% } %>
+  </div>
+</div>
+
+<script src="/js/collapse.js"></script>
+</body>
+</html>

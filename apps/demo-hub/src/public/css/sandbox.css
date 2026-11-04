@@ -328,6 +328,115 @@ paypal-basic-card-container {
 
 .token-input::placeholder { color: var(--fg-subtle); }
 
+/* ── Webhook Display ── */
+.webhook-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.webhook-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: var(--sp-4);
+  transition: border-color var(--t-base);
+}
+
+.webhook-item:hover {
+  border-color: var(--fg-muted);
+}
+
+.webhook-header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-2);
+}
+
+.webhook-event-type {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  background: var(--accent-glow);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.webhook-time {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--fg-muted);
+}
+
+.webhook-verification {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.webhook-verification.success {
+  background: rgba(34, 197, 94, 0.08);
+  color: var(--accent);
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.webhook-verification.failure {
+  background: var(--error-bg);
+  color: var(--error);
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.webhook-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--fg-subtle);
+  margin-bottom: var(--sp-3);
+}
+
+.webhook-details summary {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--fg-muted);
+  cursor: pointer;
+  padding: var(--sp-1) 0;
+}
+
+.webhook-json {
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1.6;
+  color: var(--fg);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.empty-state {
+  text-align: center;
+  padding: var(--sp-10) var(--sp-4);
+  color: var(--fg-muted);
+}
+
+.empty-state p:first-child {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--fg);
+  margin-bottom: var(--sp-2);
+}
+
 /* ── Responsive ── */
 @media (max-width: 768px) {
   .sandbox-page { padding: var(--sp-6) var(--sp-4); }

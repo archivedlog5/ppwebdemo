@@ -11,9 +11,15 @@ const app = express();
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
-app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
+
+const v5 = "/paypal/jssdk-v5";
+// ── Webhook listener (must be before express.json to get raw body) ──────
+app.use("/paypal/jssdk-v5/webhook-listener", express.raw({ type: "application/json" }));
+app.use(v5, require("./routes/paypal/jssdk-v5/webhook-listener"));
+
+app.use(express.json());
 
 // ── Hostname-based routing ───────────────────────────────────────────
 // pp.cwen5.com   → PayPal demos only
@@ -53,7 +59,6 @@ app.use(function (req, res, next) {
 // ── Routes ──────────────────────────────────────────────────────────
 app.use("/", require("./routes/index"));
 
-const v5 = "/paypal/jssdk-v5";
 app.use(v5, require("./routes/paypal/jssdk-v5/spb-ecm"));
 app.use(v5, require("./routes/paypal/jssdk-v5/spb-ecs"));
 app.use(v5, require("./routes/paypal/jssdk-v5/buttons"));
@@ -76,6 +81,7 @@ app.use(v5, require("./routes/paypal/jssdk-v5/shipping-module"));
 app.use(v5, require("./routes/paypal/jssdk-v5/contact-module"));
 app.use(v5, require("./routes/paypal/jssdk-v5/apm-jssdk"));
 app.use(v5, require("./routes/paypal/jssdk-v5/apm-ordersv2"));
+app.use(v5, require("./routes/paypal/jssdk-v5/webhook-display"));
 
 // ── PayPal JSSDK v6 ──────────────────────────────────────────────────────────
 const v6 = '/paypal/jssdk-v6'
