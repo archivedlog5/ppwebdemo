@@ -134,18 +134,20 @@ if (require.main === module) {
     .then(() => {
       const port = process.env.PORT || 3000;
       const host = process.env.HOST || "127.0.0.1";
-      //app.listen(port,host, () => console.log(`demo-hub running at http://${host}:${port}`))
-      https
-        .createServer(
-          {
-            key: fs.readFileSync("certs/server.key"),
-            cert: fs.readFileSync("certs/server.cert"),
-          },
-          app
-        )
-        .listen(port, host, () => {
-          console.log(`demo-hub running at http://${host}:${port}`);
-        });
+      app.listen(port, host, () => {
+        console.log(`demo-hub running at http://${host}:${port}`);
+      });
+    //   https
+    //     .createServer(
+    //       {
+    //         key: fs.readFileSync("certs/server.key"),
+    //         cert: fs.readFileSync("certs/server.cert"),
+    //       },
+    //       app
+    //     )
+    //     .listen(port, host, () => {
+    //       console.log(`demo-hub running at http://${host}:${port}`);
+    //     });
     })
     .catch((err) => {
       console.error("Startup failed:", err);
