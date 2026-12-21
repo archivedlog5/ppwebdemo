@@ -81,7 +81,7 @@ apps/demo-hub/
 │   │       ├── jssdk-v5/        # 22 个产品路由（含 _factory.js）
 │   │       │   ├── _factory.js  # createStandardRoute + createVaultWithPurchaseRoute
 │   │       │   ├── spb-ecm.js   # 工厂路由示例
-│   │       │   ├── buttons.js   # 自定义（双 SDK：CN + US）
+│   │       │   ├── buttons.js   # 自定义（双 SDK：CN + US + CardFields ACDC）
 │   │       │   └── ...          # 其余 19 个产品路由（含 apm/fastlane/contact/shipping）
 │   │       └── jssdk-v6/        # 20 个产品路由（createInstance 模式）
 │   │           └── CLAUDE.md    # v6 专属规则（V6-* 编号规则）
@@ -155,7 +155,7 @@ app.use(function (req, res, next) {
 GET /                                           → 首页（动态渲染）
 GET /paypal/jssdk-v5/spb-ecm
 GET /paypal/jssdk-v5/spb-ecs
-GET /paypal/jssdk-v5/buttons                    # 双 SDK（CN + US）
+GET /paypal/jssdk-v5/buttons                    # 双 SDK（CN + US）+ ACDC CardFields
 GET /paypal/jssdk-v5/acdc
 GET /paypal/jssdk-v5/applepay-ecm
 GET /paypal/jssdk-v5/vault-paypal-with-purchase

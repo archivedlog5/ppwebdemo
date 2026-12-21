@@ -2,6 +2,34 @@
 
 ---
 
+## 2026-12-21 — PayPal JSSDK v5 Standalone Buttons 增加 ACDC CardFields 区块 — 代码完成，待用户实测
+
+在现有 `/paypal/jssdk-v5/buttons` 页 4 个独立按钮下方新增第 5 区块 ACDC（CardFields 托管表单 + 3DS），走 CN 账户，交互照搬 `/paypal/jssdk-v5/acdc` demo。
+
+- **SDK**：`cnSdkUrl` 的 `components` 合并 `card-fields`（`buttons,card-fields,funding-eligibility`），直接复用 `paypalCN.CardFields(...)`，不另开 namespace；`usSdkUrl` 不变
+- **后端**（`routes/paypal/jssdk-v5/buttons.js`）：GET 注入 `sandboxCardholderName` / `sandboxBilling`；新增 `POST /api/buttons/create-order-card`（照搬 acdc create-order：`scaMethod` 白名单、`billingAddress` camelCase→snake_case、`buildOrderBody` + `payment_source.card` + `ACDC_EXPERIENCE_CONTEXT` + `verification.method`，CN token）；新增 `GET /api/buttons/order/:orderID`；capture 复用 `/api/buttons/capture-order`（前端传 `account: 'cn'`）
+- **视图**（`views/paypal/jssdk-v5/buttons.ejs`）：BCDC 槽位之后、`#result` 之前新增 ACDC 区块（3DS select `#demo-sca`、`#card-name`、`#card-number-container`、`#card-expiry-container`、`#card-cvv-container`、`#acdc-pay-btn`、测试卡提示）；`window.DEMO` 新增 `urls.createOrderCard` / `urls.getOrder` / `billing`
+- **前端 JS**（`public/js/paypal/jssdk-v5/buttons.js`）：load 回调追加 `paypalCN.CardFields` 初始化（守卫 `CardFields` 缺失 → 不可用提示）；3DS `onApprove` 决策 / `onCancel` / `style` / `inputEvents` 照搬 `acdc.js`；`doCapture` 走 `/api/buttons/capture-order` + `account: 'cn'`，按规则 13 检查 `captures[0].status === 'COMPLETED'`；Pay Now → `submit({ billingAddress })`，catch 恢复按钮
+- **未改动**：现有 4 按钮逻辑、Currency 下拉仍 `disabled`、`acdc` demo 三个文件、`app.js`、Supabase 产品行
+- **验证**：`node --check`（路由 + 前端 JS）通过；路由列表 6 条（新增 `create-order-card`、`order/:orderID`）；EJS render 通过（含 `acdc-pay-btn` / `create-order-card` / `billing`）；**浏览器实测待用户执行**（`docs/test-cases.md` BA1–BA8）
+
+**改动文件：**
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/buttons.js`
+- `apps/demo-hub/src/views/paypal/jssdk-v5/buttons.ejs`
+- `apps/demo-hub/src/public/js/paypal/jssdk-v5/buttons.js`
+- `apps/demo-hub/docs/superpowers/specs/2026-12-21-paypal-jssdk-v5-buttons-acdc-design.md`（新建）
+- `apps/demo-hub/docs/superpowers/plans/2026-12-21-paypal-jssdk-v5-buttons-acdc.md`（新建）
+- `apps/demo-hub/docs/req/paypal/2026-05-15-req-jssdk-v5.md`
+- `apps/demo-hub/docs/design/paypal/2026-05-18-design-be-jssdk-v5-file-map.md`
+- `apps/demo-hub/docs/plans/paypal/2026-05-15-plan-jssdk-v5-v1.md`
+- `apps/demo-hub/docs/todos.md`
+- `apps/demo-hub/docs/progress.md`（本条目）
+- `apps/demo-hub/docs/test-cases.md`
+- `apps/demo-hub/CLAUDE.md`
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/CLAUDE.md`
+
+---
+
 ## 2026-11-04 — PayPal JSSDK v5 Webhook Listener & Display — 代码完成 + 两处致命问题修复
 
 新增 `webhook-listener`（POST，首页隐藏）与 `webhook-display`（GET）：PayPal webhook → listener 回传 `verify-webhook-signature` 校验 → 追加写入 JSON Lines；display 读取同一文件，服务端渲染列表 + 原生 `<details>` 查看完整 payload。

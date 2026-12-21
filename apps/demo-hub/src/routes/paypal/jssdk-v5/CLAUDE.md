@@ -37,7 +37,7 @@
 |-------------|------------------------------|
 | spb-ecm | `components=buttons&currency=USD&enable-funding=paylater` |
 | spb-ecs | `components=buttons&currency=USD&enable-funding=paylater` |
-| buttons | 双 SDK：CN（`components=buttons&currency=USD`）+ US（`enable-funding=venmo,paylater`） |
+| buttons | 双 SDK：CN（`components=buttons,card-fields,funding-eligibility`，同时用于第 5 区块 ACDC CardFields）+ US（`enable-funding=venmo`） |
 | acdc | `components=card-fields&currency=USD` |
 | applepay-ecm | `components=applepay&currency=USD` + Apple Pay CDN script |
 | applepay-ecs | `components=applepay&currency=USD` + Apple Pay CDN script |
@@ -61,7 +61,8 @@
 ## 各自定义路由关键实现备注
 
 ```
-// buttons.js            — 双 SDK（CN + US）
+// buttons.js            — 双 SDK（CN + US）；CN SDK 合并 card-fields → 4 按钮（paypalCN: PayPal/PayLater/BCDC；paypalUS: Venmo）+ 第 5 区块 ACDC CardFields（照搬 acdc demo：3DS `#demo-sca`、Name on Card、Number/Expiry/CVV、Pay Now；`onApprove` 3DS 决策 / onCancel / style / inputEvents 照搬 acdc.js）
+//   新端点：POST `/api/buttons/create-order-card`（`scaMethod` 白名单、`billingAddress` camelCase→snake_case、`buildOrderBody` + `payment_source.card` + `ACDC_EXPERIENCE_CONTEXT` + `verification.method`，CN token）、GET `/api/buttons/order/:orderID`；capture 复用 `/api/buttons/capture-order`（`account: 'cn'`，规则 13 检查 COMPLETED）；`doCapture` 走同一端点
 // acdc.js               — CardFields SDK
 // googlepay-ecm.js      — 双外部 SDK（PayPal + Google Pay）；需传 sandboxShipping + sandboxPhone 给 EJS；emailRequired:true（从 sheet 获取）；phone 用 SANDBOX_PHONE 预填；流程：sheet→email→createOrder→processPayment；3DS 通过 GET order details 解析；#custom-googlepay-btn 复用同一点击流程
 // googlepay-ecs.js      — 双外部 SDK；shippingAddressRequired:true + emailRequired:true + phoneNumberRequired:true + shippingOptionRequired:true；SHIPPING_OPTIONS 数组（Standard $5 / Express $10）；Full Callback 模式（paymentDataCallbacks: { onPaymentAuthorized, onPaymentDataChanged }；callbackIntents:['SHIPPING_ADDRESS','SHIPPING_OPTION','PAYMENT_AUTHORIZATION']）；onPaymentAuthorized：用户授权后 Google Pay 调用，createOrder 在此回调内执行，返回 Promise<{transactionState}>；onPaymentDataChanged：INITIALIZE/SHIPPING_ADDRESS→返回 newTransactionInfo+newShippingOptionParameters，SHIPPING_OPTION→仅返回 newTransactionInfo；parsePhoneNumber(E.164, isoCountry)→{country_code,national_number}；buyerName/email/parsedPhone/shippingAmount 注入 create-order；total = item + shippingAmount

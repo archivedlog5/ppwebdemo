@@ -41,6 +41,40 @@
       <div id="btn-venmo"></div>
     </div>
     <div class="btn-slot"><div class="btn-slot-label">BCDC (Basic Card)</div><div id="btn-bcdc"></div></div>
+    <div class="btn-slot" style="border-top:1px solid var(--border);padding-top:var(--sp-4)">
+      <div class="btn-slot-label">ACDC (Advanced Card · CardFields)</div>
+      <div class="currency-group" style="margin-bottom:var(--sp-3)">
+        <label class="field-label" for="demo-sca">3DS</label>
+        <select id="demo-sca" class="currency-select" aria-label="3DS SCA method" style="min-width:160px">
+          <option value="SCA_WHEN_REQUIRED" selected>SCA_WHEN_REQUIRED</option>
+          <option value="SCA_ALWAYS">SCA_ALWAYS</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Name on Card</label>
+        <input id="card-name" type="text" class="field-host"
+          value="<%= sandboxCardholderName %>" placeholder="Full name on card"
+          style="width:100%;box-sizing:border-box;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none;" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="card-number-container">Card Number</label>
+        <div class="field-host sdk-loading" id="card-number-container">
+          <div class="sdk-spinner"></div><span>Loading...</span>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field-group">
+          <label class="field-label">Expiry</label>
+          <div class="field-host" id="card-expiry-container"></div>
+        </div>
+        <div class="field-group">
+          <label class="field-label">CVV</label>
+          <div class="field-host" id="card-cvv-container"></div>
+        </div>
+      </div>
+      <button id="acdc-pay-btn" class="pay-btn pay-btn-paypal" type="button">Pay Now</button>
+      <div class="test-hint">Test card: <strong>4032030176760800</strong> · Any future date · Any CVV</div>
+    </div>
     <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
   </div>
 </div>
@@ -48,10 +82,13 @@
 <script>
   window.DEMO = {
     urls: {
-      createOrder:   '/paypal/jssdk-v5/api/buttons/create-order',
-      createOrderUs: '/paypal/jssdk-v5/api/buttons/create-order-us',
-      captureOrder:  '/paypal/jssdk-v5/api/buttons/capture-order',
-    }
+      createOrder:     '/paypal/jssdk-v5/api/buttons/create-order',
+      createOrderUs:   '/paypal/jssdk-v5/api/buttons/create-order-us',
+      createOrderCard: '/paypal/jssdk-v5/api/buttons/create-order-card',
+      getOrder:        '/paypal/jssdk-v5/api/buttons/order/:orderID',
+      captureOrder:    '/paypal/jssdk-v5/api/buttons/capture-order',
+    },
+    billing: <%- JSON.stringify(sandboxBilling) %>,
   }
 </script>
 <script src="/js/paypal/jssdk-v5/buttons.js"></script>

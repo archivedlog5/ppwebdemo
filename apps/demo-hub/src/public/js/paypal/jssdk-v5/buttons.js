@@ -21,6 +21,56 @@
     return ZERO_DECIMAL.indexOf(currency) !== -1;
   }
 
+  // ── ACDC (CardFields) helpers — 照搬 acdc.js ──────────────────────
+  // emittedBy value → container element ID (used for onFocus/onBlur)
+  var CONTAINER_BY_EMITTED = {
+    number: "card-number-container",
+    expiry: "card-expiry-container",
+    cvv: "card-cvv-container",
+  };
+
+  // stateObject.fields key → container element ID (used for onChange validation)
+  var CONTAINER_BY_FIELD = {
+    cardNumberField: "card-number-container",
+    cardExpiryField: "card-expiry-container",
+    cardCvvField: "card-cvv-container",
+  };
+
+  function getSCA() {
+    var sel = document.getElementById("demo-sca");
+    return sel ? sel.value : "SCA_WHEN_REQUIRED";
+  }
+
+  function getName() {
+    var input = document.getElementById("card-name");
+    return input ? input.value.trim() : "";
+  }
+
+  function clearLoading(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.classList.remove("sdk-loading");
+    el.innerHTML = "";
+  }
+
+  // Update container border class based on per-field validity state
+  function updateFieldStates(fields) {
+    Object.keys(CONTAINER_BY_FIELD).forEach(function (key) {
+      var el = document.getElementById(CONTAINER_BY_FIELD[key]);
+      if (!el) return;
+      var f = fields[key];
+      if (!f) return;
+      el.classList.remove("field-host--valid", "field-host--invalid");
+      if (!f.isEmpty) {
+        if (f.isValid) {
+          el.classList.add("field-host--valid");
+        } else if (!f.isPotentiallyValid) {
+          el.classList.add("field-host--invalid");
+        }
+      }
+    });
+  }
+
   // Currency change → reload page with ?currency=X&amount=Y
   document.addEventListener("DOMContentLoaded", function () {
     var currencySel = document.getElementById("demo-currency");
@@ -199,6 +249,231 @@
         },
       });
       if (btnVenmo.isEligible()) btnVenmo.render("#btn-venmo");
+    }
+
+    // ── CN: ACDC (CardFields) ───────────────────────────────────────
+    if (typeof paypalCN === "undefined" || !paypalCN.CardFields) {
+      clearLoading("card-number-container");
+      var numEl = document.getElementById("card-number-container");
+      if (numEl)
+        numEl.innerHTML =
+          '<p style="color:var(--fg-muted);font-size:12px;text-align:center">Card Fields not available for this account.</p>';
+      return;
+    }
+
+    clearLoading("card-number-container");
+
+    function doCapture(orderID) {
+      return fetch(urls.captureOrder, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderID: orderID, account: "cn" }),
+      })
+        .then(function (r) {
+          return r.json();
+        })
+        .then(function (order) {
+          if (order.error) throw new Error(order.error);
+          var capture =
+            order.purchase_units &&
+            order.purchase_units[0] &&
+            order.purchase_units[0].payments &&
+            order.purchase_units[0].payments.captures &&
+            order.purchase_units[0].payments.captures[0];
+          if (!capture || capture.status !== "COMPLETED") {
+            showResult(
+              "✗ Capture failed · status: " +
+                (capture ? capture.status : "unknown"),
+              "error",
+            );
+            return;
+          }
+          showResult("✓ Payment captured · Order: " + order.id, "success");
+        });
+    }
+
+    var cardFields = paypalCN.CardFields({
+      createOrder: function () {
+        if (!validateAmount())
+          return Promise.reject(new Error("Invalid amount"));
+        return fetch(urls.createOrderCard, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: getAmount(),
+            currency: getCurrency(),
+            scaMethod: getSCA(),
+            cardholderName: getName(),
+            billingAddress: (window.DEMO && window.DEMO.billing) || {},
+          }),
+        })
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (d) {
+            if (d.error) throw new Error(d.error);
+            return d.id;
+          });
+      },
+      onApprove: function (data) {
+        var liabilityShift = data.liabilityShift;
+        console.log("[ACDC] 3DS liabilityShift (client):", liabilityShift);
+
+        // POSSIBLE → liability shifts to issuer; undefined → 3DS not triggered → capture
+        if (!liabilityShift || liabilityShift === "POSSIBLE") {
+          return doCapture(data.orderID);
+        }
+
+        // Otherwise fetch server-side enrollment_status + authentication_status
+        // and apply the recommended action table
+        var getOrderUrl = urls.getOrder.replace(":orderID", data.orderID);
+        return fetch(getOrderUrl)
+          .then(function (r) {
+            return r.json();
+          })
+          .then(function (result) {
+            var authResult =
+              (result.payment_source &&
+                result.payment_source.card &&
+                result.payment_source.card.authentication_result) ||
+              {};
+            var threeDS = authResult.three_d_secure || {};
+            var ls = authResult.liability_shift;
+            var enrollment = threeDS.enrollment_status;
+            var authStatus = threeDS.authentication_status;
+            console.log(
+              "[ACDC] 3DS server — liabilityShift:",
+              ls,
+              "| enrollment:",
+              enrollment,
+              "| auth:",
+              authStatus,
+            );
+
+            // Continue cases from recommended action table:
+            // enrollment N / U / B with liability_shift NO → continue
+            if (
+              ls === "NO" &&
+              (enrollment === "N" || enrollment === "U" || enrollment === "B")
+            ) {
+              return doCapture(data.orderID);
+            }
+
+            // All other cases: do not continue
+            if (ls === "UNKNOWN") {
+              showResult("✗ 3D Secure unavailable — please retry.", "error");
+            } else {
+              showResult(
+                "✗ 3D Secure declined (enrollment: " +
+                  enrollment +
+                  ", auth: " +
+                  authStatus +
+                  ") — please try another card.",
+                "error",
+              );
+            }
+          });
+      },
+      onError: function (err) {
+        showResult("✗ " + (err.message || String(err)), "error");
+      },
+
+      onCancel: function () {
+        showResult("3D Secure cancelled — payment not completed.", "error");
+        var payBtn = document.getElementById("acdc-pay-btn");
+        if (payBtn) payBtn.disabled = false;
+      },
+
+      style: {
+        input: {
+          "font-family": "'Space Mono', monospace",
+          "font-size": "13px",
+          color: "inherit",
+        },
+        ".invalid": {
+          color: "#EF4444",
+        },
+      },
+
+      inputEvents: {
+        onChange: function (data) {
+          // Card type detection → console
+          if (data.cards && data.cards.length > 0) {
+            var card = data.cards[0];
+            console.log(
+              "[ACDC] Card type:",
+              card.niceType,
+              "(" + card.type + ")",
+            );
+            console.log(
+              "[ACDC]",
+              card.code.name + ":",
+              card.code.size + " digits | form valid:",
+              data.isFormValid,
+            );
+            if (data.errors && data.errors.length > 0) {
+              console.log("[ACDC] Errors:", data.errors.join(", "));
+            }
+          }
+          // Per-field valid/invalid border state
+          if (data.fields) updateFieldStates(data.fields);
+        },
+
+        onFocus: function (data) {
+          var id = CONTAINER_BY_EMITTED[data.emittedBy];
+          if (id) {
+            var el = document.getElementById(id);
+            if (el) el.classList.add("focused");
+          }
+        },
+
+        onBlur: function (data) {
+          var id = CONTAINER_BY_EMITTED[data.emittedBy];
+          if (id) {
+            var el = document.getElementById(id);
+            if (el) el.classList.remove("focused");
+          }
+        },
+      },
+    });
+
+    if (cardFields.isEligible()) {
+      cardFields
+        .NumberField({ placeholder: "4032030176760800" })
+        .render("#card-number-container");
+      cardFields
+        .ExpiryField({ placeholder: "MM / YY" })
+        .render("#card-expiry-container");
+      cardFields
+        .CVVField({ placeholder: "•••" })
+        .render("#card-cvv-container");
+    } else {
+      document.getElementById("card-number-container").innerHTML =
+        '<p style="color:var(--fg-muted);font-size:12px;text-align:center">Card Fields not available for this account.</p>';
+    }
+
+    var payBtn = document.getElementById("acdc-pay-btn");
+    if (payBtn) {
+      payBtn.addEventListener("click", function () {
+        if (!validateAmount()) return;
+        payBtn.disabled = true;
+        var billing = (window.DEMO && window.DEMO.billing) || {};
+        cardFields
+          .submit({
+            billingAddress: {
+              addressLine1: billing.addressLine1 || "",
+              addressLine2: billing.addressLine2 || "",
+              adminArea1: billing.adminArea1 || "",
+              adminArea2: billing.adminArea2 || "",
+              countryCode: billing.countryCode || "",
+              postalCode: billing.postalCode || "",
+            },
+          })
+          .catch(function (err) {
+            showResult("✗ " + (err.message || String(err)), "error");
+            payBtn.disabled = false;
+          });
+      });
     }
   });
 })();

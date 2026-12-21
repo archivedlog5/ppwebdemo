@@ -2,6 +2,24 @@
 
 ---
 
+## PayPal JSSDK v5 Standalone Buttons + ACDC（2026-12-21）
+
+> 路由：`/paypal/jssdk-v5/buttons`（现有 4 按钮 + 第 5 区块 ACDC CardFields）· CN 账户 · **代码完成，仅做过 `node --check` / 路由列表 / EJS render 校验**；浏览器实测待用户执行
+> 设计：`docs/superpowers/specs/2026-12-21-paypal-jssdk-v5-buttons-acdc-design.md` · 计划：`docs/superpowers/plans/2026-12-21-paypal-jssdk-v5-buttons-acdc.md`
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| BA1 | 页面渲染 | 打开 `/paypal/jssdk-v5/buttons` | 4 个按钮正常渲染 + ACDC 第 5 区块出现（3DS / Name on Card / Number / Expiry / CVV / Pay Now / 测试卡提示）；DevTools 无报错 | ⏳ 待用户实测 |
+| BA2 | CardFields 加载 | 等待页面加载，观察卡号/有效期/CVV 容器 | 托管字段渲染可输入；聚焦有 `.focused` 边框；输入卡号 console 输出 `[ACDC] Card type: ...` 与字段校验边框 | ⏳ 待用户实测 |
+| BA3 | 卡支付成功 | 测试卡 `4032030176760800` + 任意未来日期 + 任意 CVV，点 Pay Now | `#result` 显示 `✓ Payment captured · Order: <id>`；服务端 capture 返回 `purchase_units[0].payments.captures[0].status === 'COMPLETED'` | ⏳ 待用户实测 |
+| BA4 | 3DS SCA_ALWAYS | 3DS 下拉切 `SCA_ALWAYS`，再次卡支付 | 弹出 3DS；onApprove 按 `liabilityShift` 走 capture 或 GET order 解析 `enrollment_status/authentication_status`，提示与 acdc demo 一致 | ⏳ 待用户实测 |
+| BA5 | 3DS 取消 | 上一步 3DS 弹窗中关闭/取消 | 显示 `3D Secure cancelled — payment not completed.`；Pay Now 按钮恢复可点 | ⏳ 待用户实测 |
+| BA6 | 非法金额 | 金额清空或输入非法值，点 Pay Now | `#amount-error` 提示，不发起建单；Pay Now 保持可点 | ⏳ 待用户实测 |
+| BA7 | 原 4 按钮回归 | 依次点击 PayPal / PayLater / BCDC / Venmo（按沙盒条件） | 渲染与支付/capture 流程不受影响（SDK URL 合并 card-fields 无副作用） | ⏳ 待用户实测 |
+| BA8 | acdc demo 回归 | 打开 `/paypal/jssdk-v5/acdc` 走一遍卡支付 | 原 acdc 页面正常，无改动影响 | ⏳ 待用户实测 |
+
+---
+
 ## PayPal JSSDK v5 Webhook Listener & Display（2026-11-04）
 
 > 路由：`/paypal/jssdk-v5/webhook-listener`（POST）· `/paypal/jssdk-v5/webhook-display`（GET）· 数据文件 `apps/demo-hub/data/webhooks/webhooks.jsonl`

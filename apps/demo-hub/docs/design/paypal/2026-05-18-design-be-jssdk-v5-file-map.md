@@ -54,20 +54,21 @@ Status: LIVING DOCUMENT（随实现持续更新）
 
 ## Standalone Buttons（自定义路由）
 
-### buttons — PayPal/PayLater/BCDC/Venmo Standalone 渲染
+### buttons — PayPal/PayLater/BCDC/Venmo Standalone 渲染 + ACDC CardFields 区块（2026-12-21）
 
-> 同一页面展示 4 个按钮，CN 账户 + US 账户双 SDK
+> 同一页面展示 4 个按钮（CN 账户 + US 账户双 SDK）+ 第 5 区块 ACDC CardFields（CN 账户，照搬 acdc demo）
 
 | 文件 | 路径 | 关键内容 |
 |------|------|---------|
-| 路由 + API | `src/routes/paypal/jssdk-v5/buttons.js` | 自定义路由；`create-order`（CN）用 `buildBody` → `payment_source.paypal`（`SANDBOX_BUYER` + `EXPERIENCE_CONTEXT`）；`create-order-us`（US Venmo）用 `buildBodyVenmo` → `payment_source.venmo`（`brand_name: "Cross Wen US Store"`，`shipping: VENMO_SHIPPING`）；`capture-order` 用 `account` 参数区分 CN/US token |
-| EJS 视图 | `src/views/paypal/jssdk-v5/buttons.ejs` | 4 个 `btn-slot` div，顺序：PayPal → PayLater → Venmo → BCDC；Venmo slot 下方显示提示"Requires a US IP to test"；`cnSdkUrl`/`usSdkUrl` 双 script 注入（均含 `funding-eligibility`）；`window.DEMO.urls` 含三个端点；**币种选择器已 `disabled`** |
-| SDK JS | `src/public/js/paypal/jssdk-v5/buttons.js` | 每个按钮先 `Buttons()` 创建，再 `button.isEligible()` 判断，通过才 `render()`；paypalCN 渲染 PAYPAL/PAYLATER/CARD（BCDC 加 `expandCardForm: true`），paypalUS 渲染 VENMO |
+| 路由 + API | `src/routes/paypal/jssdk-v5/buttons.js` | 自定义路由；CN SDK URL `components=buttons,card-fields,funding-eligibility`（**card-fields 合并进 `paypalCN`，不单独开 namespace**）；`create-order`（CN）用 `buildBody` → `payment_source.paypal`（`SANDBOX_BUYER` + `EXPERIENCE_CONTEXT`）；`create-order-us`（US Venmo）用 `buildBodyVenmo` → `payment_source.venmo`（`brand_name: "Cross Wen US Store"`，`shipping: VENMO_SHIPPING`）；`create-order-card`（CN，照搬 acdc：`scaMethod` 白名单 `SCA_WHEN_REQUIRED/SCA_ALWAYS` 非法 fallback、`billingAddress` camelCase→snake_case、`buildOrderBody` + `payment_source.card = { name, billing_address, experience_context: ACDC_EXPERIENCE_CONTEXT, attributes: { verification: { method: scaMethod } } }`）；`GET /api/buttons/order/:orderID` 返回完整 order JSON（前端解析 3DS 字段）；`capture-order` 用 `account` 参数区分 CN/US token（ACDC 传 `account: 'cn'`）；GET 注入 `sandboxCardholderName` / `sandboxBilling` |
+| EJS 视图 | `src/views/paypal/jssdk-v5/buttons.ejs` | 4 个 `btn-slot` div，顺序：PayPal → PayLater → Venmo → BCDC；Venmo slot 下方显示提示"Requires a US IP to test"；`cnSdkUrl`/`usSdkUrl` 双 script 注入（CN 含 `buttons,card-fields,funding-eligibility`，US 含 `buttons,funding-eligibility`+`enable-funding=venmo`）；**第 5 区块 ACDC**（BCDC 之后、`#result` 之前，分隔线 + 标题 `ACDC (Advanced Card · CardFields)`）：3DS select `#demo-sca`（SCA_WHEN_REQUIRED 默认 / SCA_ALWAYS）、`#card-name`（预填 `sandboxCardholderName`）、`#card-number-container`（初始 spinner）/ `#card-expiry-container` / `#card-cvv-container`、`#acdc-pay-btn`、测试卡提示 `4032030176760800`；`window.DEMO.urls` 含 `createOrder / createOrderUs / createOrderCard / getOrder / captureOrder`，新增 `window.DEMO.billing`；**币种选择器已 `disabled`** |
+| SDK JS | `src/public/js/paypal/jssdk-v5/buttons.js` | 每个按钮先 `Buttons()` 创建，再 `button.isEligible()` 判断，通过才 `render()`；paypalCN 渲染 PAYPAL/PAYLATER/CARD（BCDC 加 `expandCardForm: true`），paypalUS 渲染 VENMO；load 回调内追加 `paypalCN.CardFields` 初始化（守卫 `paypalCN.CardFields` 缺失 → 容器显示不可用提示），3DS `onApprove` 决策 / `onCancel` / `style` / `inputEvents` 照搬 `acdc.js`，`doCapture` 走 `/api/buttons/capture-order` + `account: 'cn'`；`isEligible()` → 渲染 Number/Expiry/CVV 字段，Pay Now → `submit({ billingAddress })` 失败恢复按钮 |
 
 **常用微调点：**
 - CN/US 账户切换 → `buttons.js` 路由里改 `getCNToken()`/`getUSToken()`
 - 按钮 label → `public/js/.../buttons.js` 各 `Buttons()` 加 `style.label`
 - Venmo brand name → `buttons.js` 路由里 `buildBodyVenmo` 的 `experience_context.brand_name`
+- ACDC 样式 / 3DS 决策 / 测试卡 → 同文件下方 ACDC 段落（`acdc.js` 为参考源）；`buttons.js` 内是照搬副本，改行为需同步两处
 
 ---
 
@@ -1074,8 +1075,8 @@ onApprove({ liabilityShift, vaultSetupToken })
 |------|------------------------|---------|
 | **spb-ecm** | `components=buttons&commit=true&buyer-country=US&disable-funding=bancontact,blik,eps,giropay,ideal,mercadopago,mybank,p24,sepa,sofort` | ECM：`commit=true` 显示 "Pay Now" |
 | **spb-ecs** | `components=buttons&commit=false&buyer-country=US&disable-funding=bancontact,blik,eps,giropay,ideal,mercadopago,mybank,p24,sepa,sofort` | ECS：`commit=false` 显示 "Continue" |
-| **buttons** | CN: `components=buttons,funding-eligibility&commit=true&buyer-country=US&disable-funding=bancontact,blik,eps,giropay,ideal,mercadopago,mybank,p24,sepa,sofort&currency=${currency}` / US: 同 CN + `&enable-funding=venmo` | 双 SDK，`funding-eligibility` 组件必须，`isEligible()` 依赖它；currency 由路由注入 |
-| **acdc** | `components=card-fields&currency=${currency}` | 自定义路由；不能和 buttons 混用；currency 动态注入 |
+| **buttons** | CN: `components=buttons,card-fields,funding-eligibility&commit=true&buyer-country=US&disable-funding=bancontact,blik,eps,giropay,ideal,mercadopago,mybank,p24,sepa,sofort&currency=${currency}` / US: 同 CN + `&enable-funding=venmo`（无 `card-fields`） | 双 SDK；CN 合并 `card-fields` 供第 5 区块 ACDC CardFields（`paypalCN.CardFields`，2026-12-21，不单独开 namespace）；`funding-eligibility` 组件必须，`isEligible()` 依赖它；currency 由路由注入 |
+| **acdc** | `components=card-fields&currency=${currency}` | 自定义路由；独立 acdc 页面只加载 `card-fields`（buttons 页已把 `card-fields` 合并进 CN SDK，2026-12-21）；currency 动态注入 |
 | **applepay-ecm** | `components=applepay&currency=${currency}` + extraScripts: `applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js` | 自定义路由；需 Safari + Apple Wallet |
 | **applepay-ecs** | `components=applepay&currency=${currency}` + extraScripts: `applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js` | 自定义路由；ECS 流程；`shippingMethods` 选择；`normalizeContact()` 剥非数字；buyer 在 sheet 选地址/email/phone |
 | **googlepay-ecm** | `components=googlepay&currency=${currency}` + extraScripts: `pay.google.com/gp/p/js/pay.js` | 自定义路由；需 Chrome + Google Pay 卡；3DS select `#demo-sca` |
@@ -1312,7 +1313,7 @@ spb.js onApprove callback 收到结果
 | spb-ecm | `createStandardRoute` | `paypalSDK.Buttons().render()` | `/v2/checkout/orders` create + capture |
 | spb-ecs | `createStandardRoute` + `orderBody`（PAY_NOW） | 同 ECM（共用 spb.js） | 同 ECM（order body 不同） |
 | acdc | 自定义路由，`components=card-fields` | `paypalSDK.CardFields()`，`cardFields.submit()` | 同 ECM（同 REST API） |
-| buttons | 自定义路由，双 SDK（cnSdkUrl + usSdkUrl） | 4 个 `Buttons()` 分别 render | 两套 token：getCNToken/getUSToken |
+| buttons | 自定义路由，双 SDK（cnSdkUrl 合并 card-fields + usSdkUrl） | 4 个 `Buttons()` 分别 render + `paypalCN.CardFields()`（第 5 区块 ACDC） | 两套 token：getCNToken/getUSToken（ACDC 用 CN，`account: 'cn'`） |
 | vault-paypal-with-purchase | **自定义路由**；GET 调 `fetchIdToken()`；SDK URL 含 `vault=true&buyer-country=US&enable-funding=paylater`；`data-user-id-token` 注入 SDK script | `vault-paypal-with-purchase.js`（专属）；capture 后显示 `#vault-result` 面板 | `payment_source` 在**顶层**（非 purchase_units 内）；`permit_multiple_payment_tokens:false`；`attributes.customer.merchant_customer_id`；capture 返回 `vaultId` + `customerId` |
 | vault-acdc-with-purchase | **自定义路由**；GET 传 `sandboxCardholderName`/`sandboxBilling`/`currency`；saveVault 时 `attributes` 含 `vault.store_in_vault:ON_SUCCESS` + `customer.merchant_customer_id`（随机 CUST_ 前缀）；`vault-acdc-with-purchase.js` 专属 | `vault-acdc-with-purchase.js`；3DS select disabled；checkbox 控制 saveVault | capture 提取 `payment_source.card.attributes.vault` → `vaultId` + `customerId` |
 | vault-applepay-with-purchase | **完整自定义路由**；虚拟产品（无 shipping）；GET 硬编码 SDK URL `currency=USD&vault=true`；`stored_credential:CUSTOMER/RECURRING/usage:FIRST`；`vault-applepay-with-purchase.js`（专属） | `ApplePaySession(4, paymentRequest)`；硬编码 $25/$40 USD；`recurringPaymentRequest` + `lineItems(paymentTiming:recurring)`；`recurringPaymentIntervalUnit:"day"`；button type `"subscribe"`；`requiredShippingContactFields:['email']` | capture 提取 `payment_source.apple_pay.attributes.vault` → `{vaultId, customerId, vaultStatus}`；`showVaultResult(vaultId, customerId, vaultStatus)` |
@@ -1476,7 +1477,7 @@ router.post('/api/<product>/create-order', async (req, res) => {
 | `vault-paypal-with-purchase.js` | **自定义**（已改） | N/A（完整自定义路由；GET 调 `fetchIdToken()`；`payment_source` 在顶层；capture 返回 `vaultId` + `customerId`） |
 | `vault-acdc-with-purchase.js` | **自定义** | N/A（完整自定义路由；saveVault 时含 `attributes.customer.merchant_customer_id` 随机值）|
 | `vault-applepay-with-purchase.js` | **自定义** | N/A（完整自定义路由；虚拟产品；硬编码 USD；`stored_credential usage:FIRST`；`recurringPaymentRequest`；`recurringPaymentIntervalUnit:"day"`） |
-| `buttons.js` | 自定义 | N/A（直接控制 POST handler）|
+| `buttons.js` | 自定义 | N/A（直接控制 POST handler；2026-12-21 新增 CardFields ACDC 端点 `create-order-card` / `order/:orderID`）|
 | `acdc.js` | 自定义 | N/A |
 | `vault-paypal-setup-only.js` | 自定义 | N/A（无 purchase body）|
 | `vault-acdc-setup-only.js` | 自定义 | N/A |
@@ -1508,7 +1509,7 @@ showResult('✓ Payment captured · Order: ' + order.id, 'success')
 | 文件 | 位置 | 状态 |
 |------|------|------|
 | `spb.js` | `onApprove` 内联 capture | ✅ 已更新 |
-| `buttons.js` | `capture()` 共享函数 | ✅ 已更新 |
+| `buttons.js` | `capture()` 共享函数 + CardFields `doCapture()` | ✅ 已更新（2026-12-21 补 CardFields） |
 | `acdc.js` | `doCapture()` helper | ✅ 已更新 |
 | `vault-return.js` | `createAndCapture` 回调 | ✅ 已更新 |
 | `vault-setup.js` | 无 capture（纯签约） | N/A |

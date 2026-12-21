@@ -1,6 +1,18 @@
 # demo-hub — Todos
 
-最后更新：2026-11-04（PayPal JSSDK v5 Webhook Listener & Display 代码完成 + 两处致命问题修复）
+最后更新：2026-12-21（PayPal JSSDK v5 Standalone Buttons 增加 ACDC CardFields）
+
+---
+
+## PayPal JSSDK v5 Standalone Buttons — ACDC CardFields（2026-12-21）
+
+> 路由：`/paypal/jssdk-v5/buttons`（现有 4 按钮 + 第 5 区块 ACDC）· 设计：`docs/superpowers/specs/2026-12-21-paypal-jssdk-v5-buttons-acdc-design.md` · 计划：`docs/superpowers/plans/2026-12-21-paypal-jssdk-v5-buttons-acdc.md`
+
+- [x] **BA-1** — 路由：`cnSdkUrl` 合并 `card-fields`；`create-order-card` + `order/:orderID`；capture 复用（`account: 'cn'`）
+- [x] **BA-2** — EJS：BCDC 下方新增 ACDC 区块（3DS/Name/Number/Expiry/CVV/Pay Now）；`window.DEMO` 扩展
+- [x] **BA-3** — 前端 JS：`paypalCN.CardFields` 初始化 + 3DS onApprove 决策（照搬 acdc.js）
+- [x] **BA-4** — 文档同步：req / design(file-map) / plan / todos / progress / test-cases / CLAUDE.md
+- [ ] **BA-5** — 浏览器实测（test-cases 用例）— ⏳ 待用户实测
 
 ---
 
@@ -134,7 +146,7 @@
 
 - [x] **`spb.js`** — PayPal Buttons（createOrder + captureOrder）
 - [x] **`acdc.js`** — CardFields（含 vault 模式）
-- [x] **`buttons.js`** — 多按钮双 SDK（PayPal/PayLater/BCDC + Venmo）
+- [x] **`buttons.js`** — 多按钮双 SDK（PayPal/PayLater/BCDC + Venmo）+ CardFields ACDC 区块（2026-12-21）
 - [x] **`vault-setup.js`** — Vault setup-only（createVaultSetupToken + confirm）
 - [x] **`vault-return.js`** — Return buyer（点击 "Get Vaulted Payment Methods" 按钮 → GET `/api/vault-return/payment-tokens` → 渲染 radio 卡片；PayPal token → `paypalSDK.Buttons({ fundingSource: PAYPAL })`；card → Pay Now（`payment_source.card.vault_id`，`PayPal-Request-Id` 头）；apple_pay → radio 禁用（Apple 指南限制））
 - [x] **`applepay-ecm.js`** — Apple Pay ECM（`ApplePaySession.supportsVersion(4)` + `canMakePayments()` 检测；`paypalSDK.Applepay().config()` → 创建 `<apple-pay-button>` web component + `#custom-applepay-btn`；流程：`onvalidatemerchant` → `validateMerchant()` → `completeMerchantValidation()`；`onpaymentmethodselected` → `completePaymentMethodSelection()`；`onpaymentauthorized` → createOrder（body: `{ amount, currency }`）→ `confirmOrder({ orderId, token, billingContact, shippingContact })` → 解包 `confirmResult.approveApplePayPayment` → 检查 `.status === 'APPROVED'` → capture → 检查 COMPLETED → `completePayment(STATUS_SUCCESS/FAILURE)`；3DS 由 Apple Pay 协议内部处理，无需 `initiatePayerAction`；`requiredBillingContactFields: ['name','phone','email','postalAddress']`（ECM 无 shippingFields））
@@ -148,7 +160,7 @@
 #### EJS 视图（`src/views/paypal/jssdk-v5/`）
 
 - [x] **Task 8/9** — spb-ecm, spb-ecs（使用 `spb.js`）
-- [x] **Task 10** — buttons（使用 `buttons.js`，双 SDK）
+- [x] **Task 10** — buttons（使用 `buttons.js`，双 SDK；2026-12-21 追加 ACDC CardFields 第 5 区块）
 - [x] **Task 11** — acdc（使用 `acdc.js`）
 - [x] **Task 14** — vault-paypal-with-purchase（**完整自定义路由**；GET 调 `fetchIdToken()` 注入 `data-user-id-token`；SDK URL 含 `buyer-country=US&vault=true&enable-funding=paylater&disable-funding=...`；`payment_source` 在顶层（含 `store_in_vault:ON_SUCCESS`、`usage_type:MERCHANT`、`customer_type:CONSUMER`、`permit_multiple_payment_tokens:false`、`description`、`attributes.customer.merchant_customer_id`、`experience_context.brand_name`、`shipping_preference:SET_PROVIDED_ADDRESS`）；capture 返回 `vaultId` + `customerId`；`vault-paypal-with-purchase.js` 专属 JS 展示 Vault Result 面板）
 - [x] **Task 14** — vault-acdc-with-purchase（完整自定义路由；GET 传 `sandboxCardholderName`/`sandboxBilling`/`currency`；create-order 读 `saveVault`，勾选时在 `payment_source.card.attributes` 加 `vault.store_in_vault:ON_SUCCESS` + `customer.merchant_customer_id: 'CUST_' + randomBytes(6).hex`，始终加 `verification.method:scaMethod`；capture-order 提取 `vaultId`+`customerId` 返回；EJS：3DS select disabled（沙盒限制，说明"This demo focuses on vault functionality only. For 3DS testing, visit the ACDC demo."）；vault checkbox（默认勾选）+ `#vault-result` 面板；测试卡 `4012 0000 3333 0026`；**专属 `vault-acdc-with-purchase.js`**（不与 acdc.js 共用）；`getVaultChecked()`/`showVaultResult(vaultId, customerId)`；NumberField placeholder `4012000033330026`；console.log 前缀 `[ACDC-Vault]`）

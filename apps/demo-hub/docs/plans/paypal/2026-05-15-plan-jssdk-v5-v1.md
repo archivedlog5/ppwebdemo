@@ -34,7 +34,7 @@
 |---------|-----------|
 | `spb.js` | spb-ecm, spb-ecs |
 | `acdc.js` | acdc |
-| `buttons.js` | buttons（双 SDK：CN + US） |
+| `buttons.js` | buttons（双 SDK：CN + US + CardFields ACDC） |
 | `vault-paypal-setup-only.js` | vault-paypal-setup-only |
 | `vault-paypal-with-purchase.js` | vault-paypal-with-purchase（专属） |
 | `vault-acdc-with-purchase.js` | vault-acdc-with-purchase（专属） |
@@ -177,7 +177,7 @@ apps/demo-hub/
 │   │           ├── _factory.js                 # createStandardRoute + createVaultWithPurchaseRoute
 │   │           ├── spb-ecm.js                  # Uses createStandardRoute
 │   │           ├── spb-ecs.js                  # Uses createStandardRoute
-│   │           ├── buttons.js                  # Custom: dual SDK (CN + US), 4 buttons
+│   │           ├── buttons.js                  # Custom: dual SDK (CN + US), 4 buttons + ACDC CardFields
 │   │           ├── acdc.js                     # Uses createStandardRoute (card-fields component)
 │   │           ├── applepay-ecm.js             # Uses createStandardRoute
 │   │           ├── applepay-ecs.js             # Uses createStandardRoute
@@ -227,7 +227,7 @@ apps/demo-hub/
 | applepay-ecm, applepay-ecs | ✅ createStandardRoute | sdkParams: `components=applepay` |
 | googlepay-ecm, googlepay-ecs | ✅ createStandardRoute + extraScripts | extraScripts: Google Pay JS lib |
 | vault-paypal/acdc/applepay-with-purchase | ✅ createVaultWithPurchaseRoute | Vault payment_source in order |
-| buttons.js | ❌ Custom | Dual SDK (CN + US), 4 buttons |
+| buttons.js | ❌ Custom | Dual SDK (CN + US), 4 buttons + ACDC CardFields |
 | acdc.js | ❌ Custom | CardFields SDK, different frontend |
 | vault-*-setup-only.js | ❌ Custom | /v3/vault/setup-tokens API |
 | vault-return.js | ❌ Custom | List saved methods via button → GET `/api/vault-return/payment-tokens`; PayPal SDK Buttons (returning payer, fundingSource:PAYPAL); card → Pay Now via vault_id; apple_pay → disabled (Apple guidelines) |
@@ -1671,6 +1671,15 @@ git add apps/demo-hub/src/routes/paypal/jssdk-v5/buttons.js \
         apps/demo-hub/src/views/paypal/jssdk-v5/buttons.ejs
 git commit -m "feat(demo-hub): add standalone buttons demo (PayPal/PayLater/BCDC/Venmo)"
 ```
+
+**2026-12-21 更新 — 增加 ACDC（CardFields）:**
+
+设计：`apps/demo-hub/docs/superpowers/specs/2026-12-21-paypal-jssdk-v5-buttons-acdc-design.md`；计划：`apps/demo-hub/docs/superpowers/plans/2026-12-21-paypal-jssdk-v5-buttons-acdc.md`
+
+- `src/routes/paypal/jssdk-v5/buttons.js`：`cnSdkUrl` `components` 合并 `card-fields`（`buttons,card-fields,funding-eligibility`）；GET 注入 `sandboxCardholderName` / `sandboxBilling`；新增 `POST /api/buttons/create-order-card`（照搬 acdc create-order：`payment_source.card` + `ACDC_EXPERIENCE_CONTEXT` + `verification.method`，CN token）与 `GET /api/buttons/order/:orderID`；capture 复用 `/api/buttons/capture-order`（`account: 'cn'`）
+- `src/views/paypal/jssdk-v5/buttons.ejs`：BCDC 之后、`#result` 之前新增第 5 区块 ACDC（3DS select `#demo-sca`、Name on Card `#card-name`、Number/Expiry/CVV 容器、`#acdc-pay-btn`、测试卡提示）；`window.DEMO` 新增 `urls.createOrderCard` / `urls.getOrder` / `billing`
+- `src/public/js/paypal/jssdk-v5/buttons.js`：load 回调内追加 `paypalCN.CardFields` 初始化 + 3DS onApprove 决策 / onCancel / style / inputEvents（照搬 `acdc.js`）；`doCapture` 走 `/api/buttons/capture-order` + `account: 'cn'`
+- 文档同步：req / file-map / 本计划 / todos / progress / test-cases / CLAUDE.md（demo-hub + v5）
 
 ---
 
