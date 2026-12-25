@@ -1,0 +1,141 @@
+# 设计：Connected Path Demo（前端 + 后端 + 数据）
+
+日期：2026-12-25 · 对应需求：`2026-12-25-req-connected-path-demo.md`
+
+## 1. 产品与路由
+
+`provider = paypal`，新增 `sdk_version = connected-v5`，三个产品，各一个路由文件：
+
+| product_key | 页面路由 | 路由文件 | EJS | 前端 JS |
+|---|---|---|---|---|
+| `onboarding` | `/paypal/connected-v5/onboarding` | `routes/paypal/connected-v5/onboarding.js` | `views/paypal/connected-v5/onboarding.ejs` | `public/js/paypal/connected-v5/onboarding.js` |
+| `checkout-cp4` | `/paypal/connected-v5/checkout-cp4` | `routes/paypal/connected-v5/checkout-cp4.js` | `views/paypal/connected-v5/checkout-cp4.ejs` | `public/js/paypal/connected-v5/checkout.js`（共用） |
+| `checkout-cp3` | `/paypal/connected-v5/checkout-cp3` | `routes/paypal/connected-v5/checkout-cp3.js` | `views/paypal/connected-v5/checkout-cp3.ejs` | 同上（共用） |
+
+共享后端模块（不是产品路由，不对应 URL）：
+- `config/paypal-cp.js`：partner token 缓存（8 小时）、`buildAuthAssertion(merchantId)`、通用请求头构造（Authorization、BN Code、Request-ID）。
+- `config/connected-merchants.js`：读写本地 JSON。
+
+## 2. Onboarding 流程（Upfront）
+
+```
+页面填 tracking_id + 商户预填信息
+  → POST create-referral   后端：partner token → POST /v2/customer/partner-referrals
+  → 页面显示 action_url（跳转 或 partner.js 弹窗）
+  → 商户登录/注册 PayPal 并授权 → 跳回 return_url（回到 onboarding 页）
+  → GET status?tracking_id=   后端：GET /v1/customer/partners/{PARTNER_ID}/merchant-integrations?tracking_id=
+  → 取到 merchant_id → GET .../merchant-integrations/{merchant_id}
+  → payments_receivable && primary_email_confirmed → status = ready，否则 not_ready
+```
+
+Referral 请求体要点：
+- `tracking_id`、`partner_config_override.return_url`（和可选 logo）。
+- `operations[0].operation = API_INTEGRATION`，`api_integration_preference.rest_api_integration`：`integration_method = PAYPAL`，`integration_type = THIRD_PARTY`，`third_party_details.features = [PAYMENT, REFUND, PARTNER_FEE]`（第一期固定，其余 features 放 todo）。
+- `products = [PPCP]`；需要卡的商户在后续迭代再评估 `ADVANCED_VAULTING`（见 todo）。
+- `legal_consents = [{ type: SHARE_DATA_CONSENT, granted: true }]`。
+- 商户预填信息（邮箱、国家等）来自页面表单。
+
+Webhook：订阅 `MERCHANT.ONBOARDING.COMPLETED`，复用现有 webhook 监听（`webhook-listener`），收到后按 `tracking_id` 或 merchant_id 刷新本地状态。`webhook-display` 可直接看到事件。
+
+页面区域：①创建链接表单 ②链接结果（可复制、可 `partner.js` 打开） ③商户列表（状态、merchant_id、刷新按钮） ④最近一次 API 的 `PayPal-Debug-Id` 和原始响应折叠区。
+
+## 3. 付款页（CP4 / CP3 共用前端）
+
+```
+[ 商户下拉框（仅 status=ready） ]   金额 / 币种（沿用现有 #demo-amount / #demo-currency）
+
+( ) PayPal   ( ) Pay Later   ( ) Venmo   ( ) BCDC   ( ) ACDC 卡   ( ) Apple Pay   ( ) Google Pay
+
+[ 对应控件的容器：只渲染当前选中的一个 ]
+[ 结果区：showResult + PayPal-Debug-Id ]
+```
+
+- SDK 加载：`https://www.paypal.com/sdk/js?client-id=<PARTNER_CLIENT_ID>&merchant-id=<SELLER_MERCHANT_ID>&components=...&currency=...`，脚本标签加 `data-partner-attribution-id=<BN_CODE>`。
+- 商户或 radio 切换时重载 SDK（`merchant-id` 和 `components` 会变）。各 radio 需要的 components：PayPal / Pay Later / Venmo / BCDC 用 `buttons`（加 `enable-funding=paylater,venmo`）；ACDC 用 `card-fields`；Apple Pay / Google Pay 用 `applepay` / `googlepay`（Google Pay 另需 Google 的 JS）。
+- 每个 radio 渲染前先做资格检查（`isEligible()`），不可用则显示"该商户不可用：<原因>"，不留空白。
+- Apple Pay 只能在 `pp.cwen5.com` 下用（域名证书规则）；本地 localhost 下该项显示提示。
+- 页面 JS 用 IIFE，按 `window.DEMO` 读取 URL 和模式（`mode: 'cp4' | 'cp3'`），含 `inspect()` 和关键探针（前缀 `[CP-PROBE]`）。
+- 捕获成功只认 `purchase_units[0].payments.captures[0].status === 'COMPLETED'`。
+
+## 4. 后端 API
+
+前缀 `/paypal/connected-v5/api/`。
+
+| 路由 | 方法 | 说明 |
+|---|---|---|
+| `onboarding/create-referral` | POST | 生成接入链接，写入一条 `pending` 记录 |
+| `onboarding/status` | GET | `?tracking_id=`，查 merchant-integrations 并更新本地状态 |
+| `onboarding/merchants` | GET | 返回本地商户列表 |
+| `checkout-cp4/create-order` | POST | body `{ merchantId, amount, currency, paymentMethod }` |
+| `checkout-cp4/capture-order` | POST | body `{ merchantId, orderId }` |
+| `checkout-cp3/create-order` | POST | 同上 |
+| `checkout-cp3/capture-order` | POST | 同上 |
+| `checkout-cp4/card-client-token` | POST | ACDC 用，是否需要待沙盒探针确认；CP3 同理 |
+
+### CP4 与 CP3 的差异（只在后端）
+
+| | CP4 | CP3 |
+|---|---|---|
+| Authorization | `Bearer <partner token>` | `Bearer <partner token>` |
+| 商户标识 | 请求头 `PayPal-Auth-Assertion` | 请求体 `purchase_units[0].payee.merchant_id` |
+| `PayPal-Partner-Attribution-Id` | 必带 | 必带 |
+| Vault 归属（todo 里再做） | 商户 | 平台 |
+
+`PayPal-Auth-Assertion` 生成：`base64url({"alg":"none"}) + "." + base64url({"iss": <partner client id>, "payer_id": <seller merchant id>}) + "."`（末尾保留一个点）。
+
+通用规则：
+- 所有请求保存响应的 `PayPal-Debug-Id`，返回给前端并显示。
+- `PayPal-Request-ID` 每次请求生成 UUID。
+- 币种白名单和零小数位货币取整沿用现有规则。
+- 创建订单带行项目（沿用 `C.DEMO_ITEM`），让 PayPal 结账页完整展示。
+- 错误响应原样透传（含 `debug_id`），前端展示，不吞掉。
+
+## 5. 数据
+
+### 5.1 本地 JSON（第一期）
+
+文件：`apps/demo-hub/data/connected-merchants.json`（加入 `.gitignore`），数组，每项：
+
+```json
+{
+  "tracking_id": "demo-20261225-001",
+  "merchant_id": "ABCDEFGHIJKLM",
+  "status": "ready",
+  "payments_receivable": true,
+  "primary_email_confirmed": true,
+  "products": ["PPCP"],
+  "capabilities": [],
+  "created_at": "2026-12-25T08:00:00.000Z",
+  "updated_at": "2026-12-25T08:10:00.000Z"
+}
+```
+
+`status`：`pending`（链接已生成，商户未回来）、`ready`（可收款）、`not_ready`（已授权但不能收款，如邮箱未确认）。`merchant_id` 在 pending 时为 `null`。`products` 和 `capabilities` 来自 merchant-integrations 响应里的 `products[]`、`capabilities[]` 的名称和状态，原样保存，便于判断某支付方式是否开通。
+
+写入用"写临时文件再 rename"，避免半写损坏。
+
+### 5.2 Supabase（用户手动执行，见 `2026-12-25-sql-connected-path-demo.md`）
+
+- 表 `demohub.connected_merchants`，字段与 JSON 一一对应。
+- 登记三个新产品到 `demohub.products`。
+- 后续把 `config/connected-merchants.js` 的存储实现换成 Supabase，接口不变。
+
+### 5.3 环境变量（`.env` 和 `.env.example` 新增）
+
+`PAYPAL_CP_CLIENT_ID`、`PAYPAL_CP_CLIENT_SECRET`、`PAYPAL_CP_BN_CODE`、`PAYPAL_CP_PARTNER_ID`（partner 的 payer ID，用于 merchant-integrations 查询）。
+
+## 6. 首页颜色
+
+`paypal / connected-v5` 在 `DESIGN.md`「SDK 深浅色表」登记**橙色系**：`#FB923C`（主色，浅），深档 `#EA580C` 预留。这与"sdk 取 provider 品牌色家族"的原规则不同，是用户有意选择，登记时注明原因，避免与 v5/v6 的蓝色混淆。
+
+## 7. 探针（沙盒阶段必须实测）
+
+| 探针 | 目的 |
+|---|---|
+| Buttons / CardFields / ApplePay / GooglePay 实例的 `inspect()` | 确认对象结构和 `isEligible()` |
+| `onApprove` 的 data、capture 响应全文 | 确认 payer、captures 字段 |
+| CP4 下 ACDC 的 client token 请求和响应 | 确认是否需要 token、如何带 Auth-Assertion |
+| merchant-integrations 响应全文 | 确认 `products`、`capabilities`、`oauth_integrations` 结构，决定 ready 判断 |
+| 各支付方式的 `isEligible()` 结果 | 确认沙盒商户资格 |
+
+结论记入 `docs/debug-log.md`，探针代码保留。
