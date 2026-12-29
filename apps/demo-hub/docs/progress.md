@@ -2,6 +2,63 @@
 
 ---
 
+## 2026-12-29 — Connected Path 配置用 URL 页面（Logo / Return / Fee Table）
+
+为 PayPal onboarding 配置表单（Onboarding Flow / Intent / Logo URL / Return URL / Fee Table base URI）补齐三个 URL 背后的页面/资源：
+
+- **Logo URL**：`src/public/img/connected-v5-logo.png`（417×134，另有同名 `.svg` 源文件）→ `https://pp.cwen5.com/img/connected-v5-logo.png`；`.gitignore` 增加 `!apps/demo-hub/src/public/img/*.png` 例外（否则被 `*.png` 规则忽略）
+- **Return URL**：`GET /paypal/connected-v5/onboarding/return`（onboarding.js 新增路由 + `views/paypal/connected-v5/onboarding-return.ejs`）→ 展示 PayPal 回传的 query 参数（突出 `merchantIdInPayPal` / `merchantId`），给「去 Onboarding 页」链接（带 `?tracking_id=` 时提示自动预填并 Check status）；onboarding 前端 JS 支持 `?tracking_id=` 预填表单
+- **Fee Table base URI**：`GET /paypal/connected-v5/fee-table`（`views/paypal/connected-v5/fee-table.ejs`）→ HTML 说明页：demo 占位费率表（明确非官方费率）+ 三个 URL 清单（按当前 origin 显示）
+- **验证**：harness 渲染 return（带参/不带参）200、fee-table 200、logo png/svg 200、onboarding 200；`npm test` 14/14
+
+**改动文件：**
+- `apps/demo-hub/src/routes/paypal/connected-v5/onboarding.js`
+- `apps/demo-hub/src/views/paypal/connected-v5/onboarding-return.ejs`（新建）
+- `apps/demo-hub/src/views/paypal/connected-v5/fee-table.ejs`（新建）
+- `apps/demo-hub/src/public/img/connected-v5-logo.png`（新建）
+- `apps/demo-hub/src/public/img/connected-v5-logo.svg`（新建）
+- `apps/demo-hub/src/public/js/paypal/connected-v5/onboarding.js`
+- `.gitignore`
+- `apps/demo-hub/docs/progress.md`（本条目）
+- `apps/demo-hub/docs/test-cases.md`
+
+---
+
+## 2026-12-29 — PayPal Connected Path（connected-v5）首次实现 — 待沙盒人工验证
+
+按 `docs/ppintdocs/` 设计与 2026-12-29 商户下拉框补充设计，首次落地 connected-v5（此前仓库只有文档，没有代码）。
+
+- **共享模块**：`config/paypal-cp.js`（partner token 8h 缓存、`buildAuthAssertion`、`buildPartnerHeaders`、`cpRequest` 捕获 `PayPal-Debug-Id`、`getPartnerClientToken`、`buildConnectedOrderBody`）；`config/connected-merchants.js`（本地 JSON 原子写：`list / find* / upsertByTrackingId / updateByTrackingId`）
+- **onboarding**：`routes/paypal/connected-v5/onboarding.js` + EJS + 前端 JS（①创建链接 ②action_url 复制/打开 ③商户列表含 Check status ④Debug-Id + raw response）；`webhook-listener.js` 收到 `MERCHANT.ONBOARDING.COMPLETED` 时调用 `handleOnboardingCompleted` 刷新本地状态
+- **checkout-cp4 / checkout-cp3**：各自路由 + EJS，共用 `public/js/paypal/connected-v5/checkout.js`；商户下拉框按 2026-12-29 设计（`<optgroup>` 可收款 / 未就绪，未就绪 `<option disabled>` 置灰 + 状态标签，占位「请选择商户」，空列表提示链接）；7 个 radio 切换时销毁并重载 SDK（`merchant-id`、`components`、`data-partner-attribution-id`）；ACDC / Apple Pay（仅 `pp.cwen5.com`）/ Google Pay 复用现有 v5 demo 流程；每个 radio 渲染前 `isEligible()`，不可用显示「该商户不可用：…」
+- **CP4 vs CP3**：CP4 每个请求带 `PayPal-Auth-Assertion`（create / capture / get order）；CP3 写入 `purchase_units[0].payee.merchant_id`、不带该头
+- **其他**：`app.js` 挂载 3 个路由；`DESIGN.md` 登记 `paypal / connected-v5` 橙色 `#FB923C`；`.gitignore` 忽略 `data/connected-merchants.json`；`.env` / `.env.example` 增加 4 个 `PAYPAL_CP_*`（`.env` 值待用户填）
+- **验证**：`npm test` 14/14 通过（`test/connected-path.test.js`）；临时 harness 渲染 3 个页面 200、`/api/onboarding/merchants` 返回空数组、create-order 缺参 / 非法 method 返回 400、无凭据返回 500 明确报错；**沙盒人工验证待用户执行**（`docs/test-cases.md` Connected Path 一节）
+
+**改动文件：**
+- `apps/demo-hub/src/config/paypal-cp.js`（新建）
+- `apps/demo-hub/src/config/connected-merchants.js`（新建）
+- `apps/demo-hub/src/routes/paypal/connected-v5/onboarding.js`（新建）
+- `apps/demo-hub/src/routes/paypal/connected-v5/checkout-cp4.js`（新建）
+- `apps/demo-hub/src/routes/paypal/connected-v5/checkout-cp3.js`（新建）
+- `apps/demo-hub/src/views/paypal/connected-v5/onboarding.ejs`（新建）
+- `apps/demo-hub/src/views/paypal/connected-v5/checkout-cp4.ejs`（新建）
+- `apps/demo-hub/src/views/paypal/connected-v5/checkout-cp3.ejs`（新建）
+- `apps/demo-hub/src/public/js/paypal/connected-v5/onboarding.js`（新建）
+- `apps/demo-hub/src/public/js/paypal/connected-v5/checkout.js`（新建）
+- `apps/demo-hub/src/routes/paypal/jssdk-v5/webhook-listener.js`（`MERCHANT.ONBOARDING.COMPLETED` 刷新 connected-v5 商户）
+- `apps/demo-hub/src/app.js`（挂载 connected-v5 三个路由）
+- `apps/demo-hub/DESIGN.md`（SDK 深浅色表登记 `paypal / connected-v5`）
+- `apps/demo-hub/.env.example`、`apps/demo-hub/.env`（`PAYPAL_CP_*` 空键）
+- `apps/demo-hub/package.json`（`test` 脚本）
+- `apps/demo-hub/test/connected-path.test.js`（新建）
+- `.gitignore`（忽略 `apps/demo-hub/data/connected-merchants.json`）
+- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`（新建）
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+- `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`、`docs/debug-log.md`
+
+---
+
 ## 2026-12-21 — PayPal JSSDK v5 Standalone Buttons 增加 ACDC CardFields 区块 — 代码完成，待用户实测
 
 在现有 `/paypal/jssdk-v5/buttons` 页 4 个独立按钮下方新增第 5 区块 ACDC（CardFields 托管表单 + 3DS），走 CN 账户，交互照搬 `/paypal/jssdk-v5/acdc` demo。

@@ -58,6 +58,7 @@ payment-playground/
 │   │   │   ├── req/
 │   │   │   ├── design/
 │   │   │   ├── plans/
+│   │   │   ├── ppintdocs/          # Connected Path（PPCP）文档：需求/设计/计划/SQL/todo
 │   │   │   ├── todos.md
 │   │   │   ├── context.md
 │   │   │   ├── progress.md
@@ -65,7 +66,7 @@ payment-playground/
 │   │   │   └── test-cases.md
 │   │   └── src/
 │   │       ├── routes/
-│   │       │   ├── paypal/          # jssdk-v5, jssdk-v6, acdc, applepay,
+│   │       │   ├── paypal/          # jssdk-v5, jssdk-v6, connected-v5, acdc, applepay,
 │   │       │   │                    # googlepay, vault, apm, invoice, ...
 │   │       │   ├── braintree/       # dropin-ui, hosted-fields, ...
 │   │       │   ├── stripe/
@@ -296,6 +297,10 @@ ui-ux-pro-max        → 作为 UI/UX 专家设计页面（50+ 风格、161 色�
 /paypal/jssdk-v6/vault          → routes/paypal/jssdk-v6/vault.js
 /paypal/jssdk-v5/paypal-button  → routes/paypal/jssdk-v5/paypal-button.js
 /paypal/jssdk-v5/acdc           → routes/paypal/jssdk-v5/acdc.js
+/paypal/connected-v5/onboarding     → routes/paypal/connected-v5/onboarding.js
+/paypal/connected-v5/checkout-cp4   → routes/paypal/connected-v5/checkout-cp4.js
+/paypal/connected-v5/checkout-cp3   → routes/paypal/connected-v5/checkout-cp3.js
+# Connected Path（PPCP，设计已定、代码待实现）：专属规则见 apps/demo-hub/CLAUDE.md「Connected Path（connected-v5）」节
 /braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
 /braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
 /braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js
@@ -310,7 +315,7 @@ ui-ux-pro-max        → 作为 UI/UX 专家设计页面（50+ 风格、161 色�
 | 层级        | 规则              | 示例                                 |
 | ----------- | ----------------- | ------------------------------------ |
 | provider    | 小写，无连字符    | `paypal`, `braintree`                |
-| sdk_version | 小写 + kebab-case | `jssdk-v6`, `server-sdk`, `graphql`   |
+| sdk_version | 小写 + kebab-case | `jssdk-v6`, `connected-v5`, `server-sdk`, `graphql` |
 | product_key | 小写 + kebab-case | `paypal-button`, `acdc`, `apple-pay` |
 
 规则：

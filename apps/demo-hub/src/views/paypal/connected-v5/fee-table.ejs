@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= pageTitle %> — payment_playground</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/sandbox.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+
+<nav class="topbar" role="navigation" aria-label="Main navigation">
+  <a href="/" class="topbar-logo" aria-label="payment_playground home">
+    payment<span class="accent">_</span>playground
+    <span class="env-badge">SANDBOX</span>
+  </a>
+  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode">☀ Light</button>
+</nav>
+
+<div class="sandbox-page" style="max-width: 960px; margin: 0 auto; padding: 24px;">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-paypal">PayPal · Connected Path · Fee Table</span>
+    <h1>Fee Table — Connected Path Demo</h1>
+    <p>本页面是 Connected Path 演示的 Fee Table base URI（可填进 onboarding 配置表单），返回 HTML 说明页。</p>
+  </div>
+
+  <div class="sandbox-card" style="padding: 24px;">
+    <div class="result-msg info" style="display:block;margin-bottom:16px">
+      ⚠ 以下费率为 <strong>demo 占位示例</strong>，不是 PayPal 官方费率，也不构成任何报价；实际费率以商户合同与 PayPal 费率为准。
+    </div>
+
+    <div class="field-label" style="margin-bottom: 10px">费用表（示例占位）</div>
+    <div style="overflow-x: auto">
+      <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
+        <thead>
+          <tr style="text-align:left;color:var(--fg-muted)">
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">项目</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">支付方式</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">费率（示例）</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">固定费用（示例）</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">备注</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">商户收款</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">PayPal / Pay Later / Venmo</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">3.49%</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">0.49 USD</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">占位</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">商户收款</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">卡支付（BCDC / ACDC）</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">3.49%</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">0.49 USD</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">占位</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">国际卡附加费</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">非 US 发卡</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">+1.50%</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">—</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">占位</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">Partner Fee（平台费）</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">全部</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">0%</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">—</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border)">本期未启用，见 todo</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="field-label" style="margin: 24px 0 10px">Connected Path 配置用到的 URL（本 demo）</div>
+    <div style="overflow-x: auto">
+      <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
+        <tbody>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);white-space:nowrap">Logo URL</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);word-break:break-all"><%= origin %>/img/connected-v5-logo.png</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);white-space:nowrap">Return URL</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);word-break:break-all"><%= origin %>/paypal/connected-v5/onboarding/return</td>
+          </tr>
+          <tr>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);white-space:nowrap">Fee Table base URI</td>
+            <td style="padding:8px 6px;border-bottom:1px solid var(--border);word-break:break-all"><%= origin %>/paypal/connected-v5/fee-table</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top: 20px">
+      <a href="/paypal/connected-v5/onboarding" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 18px;text-decoration:none;display:inline-flex;align-items:center">去 Onboarding 页</a>
+    </div>
+  </div>
+</div>
+
+<script src="/js/collapse.js"></script>
+</body>
+</html>

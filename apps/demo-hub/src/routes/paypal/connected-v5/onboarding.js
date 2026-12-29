@@ -1,0 +1,280 @@
+/**
+ * Connected Path — Onboarding（商户接入）
+ * 挂载：/paypal/connected-v5
+ *   GET  /onboarding
+ *   POST /api/onboarding/create-referral
+ *   GET  /api/onboarding/status?tracking_id=
+ *   GET  /api/onboarding/merchants
+ * 另外导出 handleOnboardingCompleted(eventBody) 供 webhook-listener 调用。
+ */
+const { Router } = require("express");
+const { getProduct, getProviderProducts } = require("../../../config/products");
+const { cpRequest } = require("../../../config/paypal-cp");
+const merchants = require("../../../config/connected-merchants");
+
+const PROVIDER = "paypal";
+const SDK = "connected-v5";
+const KEY = "onboarding";
+
+const router = Router();
+
+function partnerId() {
+  return process.env.PAYPAL_CP_PARTNER_ID || "";
+}
+
+/** Partner Referrals v2 请求体（固定字段 + 可选预填） */
+function buildReferralBody(input, returnUrl) {
+  const { tracking_id, email_address, country, business_name } = input || {};
+  const body = {
+    tracking_id,
+    partner_config_override: { return_url: returnUrl },
+    operations: [
+      {
+        operation: "API_INTEGRATION",
+        api_integration_preference: {
+          rest_api_integration: {
+            integration_method: "PAYPAL",
+            integration_type: "THIRD_PARTY",
+            third_party_details: {
+              features: ["PAYMENT", "REFUND", "PARTNER_FEE"],
+            },
+          },
+        },
+      },
+    ],
+    products: ["PPCP"],
+    legal_consents: [{ type: "SHARE_DATA_CONSENT", granted: true }],
+  };
+  if (email_address) body.email_address = email_address;
+  if (business_name || country) {
+    body.business_entity = {
+      ...(business_name ? { business_name } : {}),
+      ...(country ? { address: { country_code: country } } : {}),
+    };
+  }
+  return body;
+}
+
+/** merchant-integrations 查询响应里提取 merchant_id（兼容多种形状） */
+function extractMerchantId(data) {
+  if (!data) return null;
+  if (Array.isArray(data)) {
+    for (const item of data) {
+      const id = extractMerchantId(item);
+      if (id) return id;
+    }
+    return null;
+  }
+  if (typeof data === "object") {
+    if (data.merchant_id) return data.merchant_id;
+    if (data.merchant_integrations) return extractMerchantId(data.merchant_integrations);
+    if (data.merchants) return extractMerchantId(data.merchants);
+  }
+  return null;
+}
+
+/** ready 当且仅当 payments_receivable 与 primary_email_confirmed 都为 true */
+function deriveStatus({ payments_receivable, primary_email_confirmed } = {}) {
+  return payments_receivable === true && primary_email_confirmed === true ? "ready" : "not_ready";
+}
+
+/**
+ * 刷新一条商户记录：查 merchant-integrations（没有 merchant_id 时先按 tracking_id 查）
+ * @returns {Promise<{ ok: boolean, status?: number, error?: string, record?: object, debugIds: Array, responses: object }>}
+ */
+async function refreshMerchant(record) {
+  const debugIds = [];
+  const responses = {};
+  let merchantId = record.merchant_id || null;
+
+  if (!merchantId && record.tracking_id) {
+    const lookupPath = `/v1/customer/partners/${encodeURIComponent(partnerId())}/merchant-integrations?tracking_id=${encodeURIComponent(record.tracking_id)}`;
+    const r = await cpRequest(lookupPath);
+    debugIds.push(r.debugId);
+    responses.integrations = r.data;
+    if (!r.ok) {
+      return {
+        ok: false,
+        status: r.status,
+        error: r.data.message || "merchant-integrations lookup failed",
+        debugIds,
+        responses,
+      };
+    }
+    merchantId = extractMerchantId(r.data);
+    if (!merchantId) {
+      // 商户还没回来授权 → 保持 pending
+      return { ok: true, record, debugIds, responses };
+    }
+  }
+
+  const detailPath = `/v1/customer/partners/${encodeURIComponent(partnerId())}/merchant-integrations/${encodeURIComponent(merchantId)}`;
+  const d = await cpRequest(detailPath);
+  debugIds.push(d.debugId);
+  responses.detail = d.data;
+  if (!d.ok) {
+    return {
+      ok: false,
+      status: d.status,
+      error: d.data.message || "merchant-integration detail failed",
+      debugIds,
+      responses,
+    };
+  }
+
+  const patch = {
+    merchant_id: merchantId,
+    payments_receivable: d.data.payments_receivable === true,
+    primary_email_confirmed: d.data.primary_email_confirmed === true,
+    products: Array.isArray(d.data.products) ? d.data.products : [],
+    capabilities: Array.isArray(d.data.capabilities) ? d.data.capabilities : [],
+  };
+  patch.status = deriveStatus(patch);
+  const updated = await merchants.updateByTrackingId(record.tracking_id, patch);
+  return { ok: true, record: updated || { ...record, ...patch }, debugIds, responses };
+}
+
+// ── 页面 ─────────────────────────────────────────────────────────────
+
+router.get("/onboarding", (req, res) => {
+  const product = getProduct(PROVIDER, SDK, KEY);
+  res.render("paypal/connected-v5/onboarding", {
+    title: product?.displayName ?? "Connected Path · Onboarding",
+    provider: PROVIDER,
+    sdkVersion: SDK,
+    currentProductKey: KEY,
+    currentSdkVersion: SDK,
+    sidebarProducts: getProviderProducts(PROVIDER),
+    showSidebar: true,
+  });
+});
+
+// Return URL：PayPal 完成授权后把商户跳回这里（query 带 merchantId 等参数）
+router.get("/onboarding/return", (req, res) => {
+  res.render("paypal/connected-v5/onboarding-return", {
+    pageTitle: "Connected Path · Onboarding Return",
+    query: req.query || {},
+  });
+});
+
+// Fee Table base URI：HTML 说明页（demo 占位费率，非 PayPal 官方费率）
+router.get("/fee-table", (req, res) => {
+  res.render("paypal/connected-v5/fee-table", {
+    pageTitle: "Connected Path · Fee Table",
+    origin: `${req.protocol}://${req.get("host")}`,
+  });
+});
+
+// ── API ──────────────────────────────────────────────────────────────
+
+router.post("/api/onboarding/create-referral", async (req, res) => {
+  try {
+    const trackingId = (req.body.tracking_id || "").trim();
+    if (!trackingId) return res.status(400).json({ error: "tracking_id required" });
+
+    const returnUrl = `${req.protocol}://${req.get("host")}/paypal/connected-v5/onboarding`;
+    const body = buildReferralBody({ ...req.body, tracking_id: trackingId }, returnUrl);
+    const r = await cpRequest("/v2/customer/partner-referrals", { method: "POST", body });
+
+    if (!r.ok) {
+      return res.status(r.status).json({
+        error: r.data.message || "Create referral failed",
+        details: r.data,
+        debugId: r.debugId,
+      });
+    }
+
+    const actionUrl =
+      (Array.isArray(r.data.links) && r.data.links.find((l) => l.rel === "action_url")?.href) ||
+      null;
+
+    // 新商户 → pending；已存在的记录不降级（保留 ready / merchant_id）
+    const existing = await merchants.findByTrackingId(trackingId);
+    if (!existing) {
+      await merchants.upsertByTrackingId({
+        tracking_id: trackingId,
+        merchant_id: null,
+        status: "pending",
+      });
+    }
+
+    res.json({
+      tracking_id: trackingId,
+      action_url: actionUrl,
+      debugId: r.debugId,
+      response: r.data,
+    });
+  } catch (err) {
+    console.error("[connected-v5/onboarding] create-referral error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get("/api/onboarding/status", async (req, res) => {
+  try {
+    const trackingId = (req.query.tracking_id || "").trim();
+    if (!trackingId) return res.status(400).json({ error: "tracking_id required" });
+
+    const record = await merchants.findByTrackingId(trackingId);
+    if (!record) return res.status(404).json({ error: "merchant not found" });
+
+    const result = await refreshMerchant(record);
+    if (!result.ok) {
+      return res.status(result.status || 502).json({
+        error: result.error,
+        debugIds: result.debugIds,
+        response: result.responses,
+      });
+    }
+    res.json({ merchant: result.record, debugIds: result.debugIds, response: result.responses });
+  } catch (err) {
+    console.error("[connected-v5/onboarding] status error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get("/api/onboarding/merchants", async (req, res) => {
+  try {
+    res.json({ merchants: await merchants.list() });
+  } catch (err) {
+    console.error("[connected-v5/onboarding] merchants error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * Webhook 处理：MERCHANT.ONBOARDING.COMPLETED
+ * 按 resource.tracking_id / resource.merchant_id 找本地记录并刷新状态。
+ */
+async function handleOnboardingCompleted(eventBody) {
+  const resource = (eventBody && eventBody.resource) || {};
+  let record = null;
+  if (resource.tracking_id) record = await merchants.findByTrackingId(resource.tracking_id);
+  if (!record && resource.merchant_id) record = await merchants.findByMerchantId(resource.merchant_id);
+  if (!record) {
+    console.log(
+      "[connected-v5] onboarding webhook: no local merchant for",
+      JSON.stringify({ tracking_id: resource.tracking_id, merchant_id: resource.merchant_id })
+    );
+    return null;
+  }
+  if (resource.merchant_id && !record.merchant_id) {
+    record = await merchants.updateByTrackingId(record.tracking_id, {
+      merchant_id: resource.merchant_id,
+    });
+  }
+  const result = await refreshMerchant(record);
+  console.log(
+    "[connected-v5] onboarding webhook refreshed",
+    record.tracking_id,
+    "→",
+    result.record && result.record.status
+  );
+  return result.record || null;
+}
+
+module.exports = router;
+module.exports.buildReferralBody = buildReferralBody;
+module.exports.extractMerchantId = extractMerchantId;
+module.exports.deriveStatus = deriveStatus;
+module.exports.handleOnboardingCompleted = handleOnboardingCompleted;

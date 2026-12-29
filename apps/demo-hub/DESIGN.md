@@ -170,12 +170,13 @@ provider 级品牌色（用于首页分区左边框 + 背景带、卡片 tag）�
 |------------------------|-----------|----------|------|
 | `paypal / jssdk-v5` | `#00B5E2` | 蓝家族 · 浅 | ✅ 已建（22 demo）|
 | `paypal / jssdk-v6` | `#0070BA` | 蓝家族 · 深 | ✅ 已建（20 demo）|
+| `paypal / connected-v5` | `#FB923C` | 橙家族（有意与蓝色家族区分；深档 `#EA580C` 预留）| ✅ 已建（3 demo）|
 | `braintree / server-sdk` | `#A855F7` | 紫家族 · 浅 | ✅ 实现中 |
 | `braintree / graphql` | `#7B2FBE` | 紫家族 · 深 | 预留（未建）|
 | `stripe / stripe-js` | `#818CF8` | 靛家族 | 预留（未建）|
 | `adyen / web-components` | `#22C55E` | 绿家族 | 预留（未建）|
 
-> 当前仅 PayPal jssdk-v5 / jssdk-v6 已实现；braintree/stripe/adyen 行为**预留**，待对应 provider 启动时确认。
+> 当前 PayPal jssdk-v5 / jssdk-v6 / connected-v5 已实现；braintree/stripe/adyen 行为**预留**，待对应 provider 启动时确认。
 
 **兜底**：未登记的 `provider/sdk_version` → 用该 provider 浅基准品牌色，按其在该 provider 下索引做明度微调（1st=浅、2nd=深、3rd+ 插值）。
 

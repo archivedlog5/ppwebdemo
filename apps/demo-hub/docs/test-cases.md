@@ -432,3 +432,48 @@
 - VNP13–VNP14（F4）：3DS 对 card 和 Google Pay 生效，Apple Pay 内部跳过——三种场景均不应报错。
 - 验证失败对象位置以实测为准（`result.paymentMethod.verification` vs `result.verification`），前端两处都取（设计文档风险 7）。
 - 探针结论定型后统一写入 `docs/debug-log.md`，探针代码保留。
+
+---
+
+## PayPal Connected Path（connected-v5）（2026-12-29）
+
+> 路由：`/paypal/connected-v5/onboarding`、`/paypal/connected-v5/checkout-cp4`、`/paypal/connected-v5/checkout-cp3` · 文档：`docs/ppintdocs/` · 单元测试：`cd apps/demo-hub && npm test`（`test/connected-path.test.js`）
+> 前提：`.env` 已填 `PAYPAL_CP_*`；Supabase 已执行 SQL 第 2 节并重启。
+
+### 单元测试（`npm test`，14 用例）
+
+| ID | 用例 | 期望 | 状态 |
+|----|------|------|------|
+| CP-UT1 | `buildAuthAssertion` | 三段、末尾为点、`iss`/`payer_id` 正确、base64url 无 padding；缺 merchantId 抛错 | ✅ |
+| CP-UT2 | `buildPartnerHeaders` | 带 merchantId 有 `PayPal-Auth-Assertion`；不带则没有；含 BN Code、Request-ID | ✅ |
+| CP-UT3 | `buildConnectedOrderBody` | CP4 无 payee；CP3 有 `payee.merchant_id`；acdc / applepay / googlepay 的 `payment_source` 正确 | ✅ |
+| CP-UT4 | `connected-merchants` | 空 / 非法 JSON 返回 []；upsert 保留 created_at；update 改 status；find 正常 | ✅ |
+| CP-UT5 | onboarding 纯函数 | `extractMerchantId` 兼容响应形状；`deriveStatus` 两布尔都 true 才 ready；`buildReferralBody` 固定字段正确 | ✅ |
+
+### 页面与接口（本地可验证）
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| CP1 | 三个页面 GET | `curl` onboarding / checkout-cp4 / checkout-cp3 | 200；onboarding 有「Create Referral Link」；付款页有 `#merchant-select` 和 7 个 radio | ✅（2026-12-29 本地 harness 渲染 200）|
+| CP2 | merchants 空列表 | `GET /api/onboarding/merchants`（无数据文件） | `{"merchants":[]}` | ✅ |
+| CP3 | create-order 缺参 / 非法 method | POST create-order 无 merchantId 或 `paymentMethod: "bitcoin"` | 400 `merchantId required` / `Invalid paymentMethod` | ✅ |
+| CP4 | 商户下拉框分组 | 本地 JSON 放 ready / pending / not_ready 各 1 条，打开付款页 | 占位「请选择商户」；「可收款」组 ready 可选；「未就绪」组置灰不可选，标签 `pending（等待商户授权）` / `not_ready（邮箱未确认 或 暂不可收款）`；未选时 radio 禁用、显示「请先选择商户」 | ⬜ 待浏览器实测 |
+| CP5 | 空商户提示 | 无商户数据打开付款页 | 显示「暂无商户，请先到 onboarding 页完成接入」链接（`/paypal/connected-v5/onboarding`） | ⬜ 待浏览器实测 |
+| CP6 | 切商户重载 SDK | 选两个 ready 商户切换 | SDK URL 的 `merchant-id` 变化；当前 radio 保持；重新做 `isEligible()` 检查 | ⬜ 待浏览器实测 |
+| CP7 | checkout-cp3 页面同构 | 打开 cp3 页 | 7 个 radio + 下拉框；请求走 `/api/checkout-cp3/*` | ⬜ 待浏览器实测 |
+| CP8 | Logo URL 资源 | `GET /img/connected-v5-logo.png` | 200，`image/png`（417×134） | ✅（2026-12-29 harness）|
+| CP9 | Return URL 页 | `GET /paypal/connected-v5/onboarding/return?merchantIdInPayPal=ABC123&tracking_id=t-1` | 200；展示全部 query 参数并突出 merchant id；「去 Onboarding 页」链接带 `?tracking_id=t-1`（无参数时显示空状态） | ✅（2026-12-29 harness）|
+| CP10 | Fee Table base URI | `GET /paypal/connected-v5/fee-table` | 200；HTML 说明页：demo 占位费率表（注明非官方）+ Logo/Return/Fee Table 三个 URL 清单 | ✅（2026-12-29 harness）|
+
+### 沙盒人工验证（需 `.env` 凭据）
+
+| ID | 用例 | 操作步骤 | 期望结果 | 状态 |
+|----|------|----------|----------|------|
+| CP-OB1 | 生成接入链接 | onboarding 填 tracking_id → Create Referral Link | 显示 action_url；本地 JSON 新增 pending 记录；显示 PayPal-Debug-Id | ⬜ |
+| CP-OB2 | 商户授权后查状态 | 打开 action_url 授权 → 回 onboarding 点 Check status（或等 webhook） | 状态变为 ready；记录 merchant_id、products、capabilities | ⬜ |
+| CP-OB3 | 未就绪状态 | 商户授权但邮箱未确认 | status=not_ready；下拉框「未就绪」组灰显 `not_ready（邮箱未确认）` | ⬜ |
+| CP4-1 | CP4 PayPal | 选 ready 商户 → PayPal radio → 付款 | create→capture 成功，`captures[0].status === 'COMPLETED'`；每个请求带 `PayPal-Auth-Assertion` + BN Code；页面显示 Debug-Id | ⬜ |
+| CP4-2 | CP4 BCDC / ACDC | 切 BCDC、ACDC 各自付款 | 走通 create→capture；ACDC 用测试卡 4032030176760800 | ⬜ |
+| CP4-3 | CP4 其余 radio | Pay Later / Venmo / Apple Pay / Google Pay | 不可用显示「该商户不可用：…」；可用则正常渲染（Apple Pay 仅 `pp.cwen5.com`） | ⬜ |
+| CP3-1 | CP3 PayPal / BCDC / ACDC | 同 CP4 流程 | 走通；后端请求体有 `payee.merchant_id`，**没有** `PayPal-Auth-Assertion` 头 | ⬜ |
+| CP-PROBE | 探针结论 | 浏览器 Console（`[CP-PROBE]`）+ `docs/debug-log.md` | 记录 merchant-integrations 响应形状、ACDC client token 是否需要、各 radio `isEligible()` 结果 | ⬜ |

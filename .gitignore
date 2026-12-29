@@ -32,6 +32,8 @@ Thumbs.db
 *.jpeg
 *.jpg
 *.webp
+# Connected Path logo asset (committed despite the *.png rule above)
+!apps/demo-hub/src/public/img/*.png
 .playwright-mcp/
 playwright-report/
 test-results/
@@ -44,3 +46,6 @@ test-results/
 
 # Claude Code working files
 claude.md.original
+
+# Connected Path local merchant store
+apps/demo-hub/data/connected-merchants.json

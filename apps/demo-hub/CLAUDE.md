@@ -74,7 +74,9 @@ apps/demo-hub/
 │   ├── app.js                   # Express 入口，启动时从 Supabase 加载产品配置
 │   ├── config/
 │   │   ├── products.js          # 内存 Map（启动时从 Supabase 填充）
-│   │   └── paypal.js            # Access token helper（CN + US，8h TTL 缓存）
+│   │   ├── paypal.js            # Access token helper（CN + US，8h TTL 缓存）
+│   │   ├── paypal-cp.js         # Connected Path：partner token + Auth-Assertion（待实现）
+│   │   └── connected-merchants.js  # Connected Path：商户本地 JSON 读写（待实现）
 │   ├── routes/
 │   │   ├── index.js             # GET / → 首页产品目录
 │   │   └── paypal/
@@ -83,8 +85,9 @@ apps/demo-hub/
 │   │       │   ├── spb-ecm.js   # 工厂路由示例
 │   │       │   ├── buttons.js   # 自定义（双 SDK：CN + US + CardFields ACDC）
 │   │       │   └── ...          # 其余 19 个产品路由（含 apm/fastlane/contact/shipping）
-│   │       └── jssdk-v6/        # 20 个产品路由（createInstance 模式）
-│   │           └── CLAUDE.md    # v6 专属规则（V6-* 编号规则）
+│   │       ├── jssdk-v6/        # 20 个产品路由（createInstance 模式）
+│   │       │   └── CLAUDE.md    # v6 专属规则（V6-* 编号规则）
+│   │       └── connected-v5/    # Connected Path 3 个产品路由（待实现，见「Connected Path」节）
 │   ├── views/
 │   │   ├── partials/
 │   │   │   ├── header.ejs       # HTML head + topbar + sidebar open
@@ -93,7 +96,8 @@ apps/demo-hub/
 │   │   ├── index.ejs            # 首页产品目录（动态渲染）
 │   │   └── paypal/
 │   │       ├── jssdk-v5/        # 每产品独立 EJS 文件
-│   │       └── jssdk-v6/        # 每产品独立 EJS 文件
+│   │       ├── jssdk-v6/        # 每产品独立 EJS 文件
+│   │       └── connected-v5/    # Connected Path EJS（待实现）
 │   └── public/
 │       ├── css/
 │       └── js/
@@ -172,6 +176,10 @@ GET /paypal/jssdk-v6/paylater-ecm
 GET /paypal/jssdk-v6/bcdc-ecm
 GET /paypal/jssdk-v6/vault-paypal-with-purchase
 ...（共 20 个 JSSDK v6 demo；v6 专属规则 → src/routes/paypal/jssdk-v6/CLAUDE.md）
+
+GET /paypal/connected-v5/onboarding              # Connected Path：商户接入（设计已定，代码待实现）
+GET /paypal/connected-v5/checkout-cp4            # Connected Path：CP4 收款（PayPal-Auth-Assertion）
+GET /paypal/connected-v5/checkout-cp3            # Connected Path：CP3 收款（payee.merchant_id）
 GET /braintree/server-sdk/dropin-ui
 GET /braintree/server-sdk/hosted-fields
 GET /braintree/server-sdk/dropin-vault-with-purchase
@@ -200,6 +208,27 @@ POST /paypal/jssdk-v5/api/spb-ecm/capture-order
 - `-with-purchase`：首次购买同时完成 Vault 签约
 - `-setup-only`：纯 Vault 签约，无购买（setup token）
 - `-return` / `-return-buyer`：已签约回头买家体验（PayPal JSSDK v5 用 `-return`，Braintree 用 `-return-buyer`）
+
+## Connected Path（connected-v5）
+
+PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP4 / CP3 两种商户标识方式。**现状：只有设计文档，代码尚未入库**；实现前先读 `docs/ppintdocs/`。
+
+| product_key | 页面路由 | 说明 |
+|---|---|---|
+| `onboarding` | `/paypal/connected-v5/onboarding` | Partner Referrals 生成接入链接、查 merchant-integrations、保存商户状态 |
+| `checkout-cp4` | `/paypal/connected-v5/checkout-cp4` | 商户标识在请求头 `PayPal-Auth-Assertion` |
+| `checkout-cp3` | `/paypal/connected-v5/checkout-cp3` | 商户标识在请求体 `purchase_units[0].payee.merchant_id` |
+
+API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/card-client-token`。
+
+关键规则：
+
+- 凭证：`.env` 的 `PAYPAL_CP_CLIENT_ID` / `PAYPAL_CP_CLIENT_SECRET` / `PAYPAL_CP_BN_CODE` / `PAYPAL_CP_PARTNER_ID`，不 hardcode
+- 每个请求必带 `PayPal-Partner-Attribution-Id`（BN Code）和 `PayPal-Request-ID`（UUID）；保存并向前端展示响应里的 `PayPal-Debug-Id`
+- CP4 与 CP3 共用前端 `public/js/paypal/connected-v5/checkout.js`（按 `window.DEMO.mode` 区分 `'cp4' | 'cp3'`），差异只在后端
+- 付款页商户下拉框：原生 `<select>` + `<optgroup>` 列出**所有**商户——「可收款」组为 `status=ready`；`pending` / `not_ready` 放「未就绪」组并 `<option disabled>` 置灰 + 状态标签（`pending（等待商户授权）` / `not_ready（邮箱未确认 | 暂不可收款）`）。初始占位「请选择商户」，不自动选中；切换商户要销毁并重载 SDK（`merchant-id` 变化）并重新做 `isEligible()`
+- 商户数据：第一期存本地 JSON `data/connected-merchants.json`（加入 `.gitignore`），`onboarding/merchants` 返回全部商户；JSON 结构与 Supabase 表见 `docs/ppintdocs/2026-12-25-design-connected-path-demo.md` §5、`2026-12-25-sql-connected-path-demo.md`
+- 首页颜色：`paypal / connected-v5` 登记橙色 `#FB923C`（深档 `#EA580C` 预留），有意与蓝色家族区分
 
 ## 路由工厂模式
 
@@ -484,6 +513,9 @@ nodemon 监听文件变更自动重启。修改路由/视图后终端会显示�
 ## 参考文档
 
 - 通用新增 Demo 步骤：`docs/guides/add-product.md`
+- Connected Path 资料：`docs/ppintdocs/connected_path_partner_integration.md`
+- Connected Path 需求 / 设计 / 计划 / SQL / todo：`docs/ppintdocs/2026-12-25-*-connected-path-demo.md`
+- Connected Path 商户下拉框设计（2026-12-29）：`docs/ppintdocs/2026-12-29-design-connected-path-merchant-dropdown.md`
 - JSSDK v5 专属规则 + 文件速查：`src/routes/paypal/jssdk-v5/CLAUDE.md`
 - Braintree 专属规则（BT-1 ~ BT-9）：`src/routes/braintree/CLAUDE.md`
 - Braintree 设计总览：`docs/design/braintree/2026-06-11-design-be-braintree.md`

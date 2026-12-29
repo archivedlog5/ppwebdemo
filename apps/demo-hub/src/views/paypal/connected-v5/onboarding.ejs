@@ -1,0 +1,94 @@
+<%- include('../../partials/header', {
+  title, provider, sdkVersion, currentProductKey, currentSdkVersion,
+  sidebarProducts, showSidebar
+}) %>
+
+<div class="sandbox-page">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-paypal">PayPal · Connected Path · Onboarding</span>
+    <h1><%= title %></h1>
+    <p>Partner Referrals 生成接入链接 → 商户登录 PayPal 授权 → 查询 merchant-integrations → 保存为 ready</p>
+  </div>
+
+  <div class="sandbox-card sandbox-card--wide">
+    <div class="field-label" style="margin-bottom:12px">① 创建接入链接（Partner Referrals v2）</div>
+    <div class="field-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
+      <div class="field-group">
+        <label class="field-label" for="referral-tracking-id">tracking_id *</label>
+        <input id="referral-tracking-id" type="text" class="field-host" style="width:100%;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none" placeholder="demo-20261225-001" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="referral-email">email_address（可选预填）</label>
+        <input id="referral-email" type="text" class="field-host" style="width:100%;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none" placeholder="merchant@example.com" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="referral-country">country（可选预填）</label>
+        <input id="referral-country" type="text" class="field-host" style="width:100%;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none" placeholder="US" />
+      </div>
+      <div class="field-group">
+        <label class="field-label" for="referral-business-name">business_name（可选预填）</label>
+        <input id="referral-business-name" type="text" class="field-host" style="width:100%;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none" placeholder="Demo Shop" />
+      </div>
+    </div>
+    <div style="margin-top:12px">
+      <button id="btn-create-referral" class="pay-btn pay-btn-paypal" type="button" style="width:auto;padding:0 20px">Create Referral Link</button>
+    </div>
+    <div class="result-msg" id="referral-result" role="alert" aria-live="polite"></div>
+
+    <div id="referral-link-box" hidden style="margin-top:12px">
+      <label class="field-label" for="referral-action-url">action_url（发给商户，或自己打开授权）</label>
+      <div style="display:flex;gap:8px;margin-top:6px">
+        <input id="referral-action-url" type="text" readonly class="field-host" style="flex:1;min-width:0;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:12px;color:var(--fg);outline:none" />
+        <button id="btn-copy-url" class="pay-btn" type="button" style="width:auto;padding:0 14px">Copy</button>
+        <a id="referral-open-link" href="#" target="_blank" rel="noopener" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 14px;text-decoration:none;display:inline-flex;align-items:center">Open ↗</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="sandbox-card sandbox-card--wide">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="field-label">② 商户列表（本地 data/connected-merchants.json）</div>
+      <button id="btn-refresh-merchants" class="pay-btn" type="button" style="width:auto;padding:0 14px">Refresh</button>
+    </div>
+    <div id="merchants-empty" class="empty-state" hidden>
+      <p>暂无商户，请先在上方创建接入链接</p>
+    </div>
+    <div style="overflow-x:auto">
+      <table id="merchants-table" style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
+        <thead>
+          <tr style="text-align:left;color:var(--fg-muted)">
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">tracking_id</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">merchant_id</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">status</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">receivable</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">email_ok</th>
+            <th style="padding:8px 6px;border-bottom:1px solid var(--border)">actions</th>
+          </tr>
+        </thead>
+        <tbody id="merchants-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="sandbox-card sandbox-card--wide">
+    <div class="field-label" style="margin-bottom:8px">③ 最近一次 API 响应</div>
+    <div id="debug-id" class="webhook-id">PayPal-Debug-Id: —</div>
+    <details class="webhook-details" open>
+      <summary>Raw response</summary>
+      <pre id="last-response" class="webhook-json">—</pre>
+    </details>
+  </div>
+</div>
+
+<script>
+  window.DEMO = {
+    urls: {
+      createReferral: '/paypal/connected-v5/api/onboarding/create-referral',
+      status:         '/paypal/connected-v5/api/onboarding/status',
+      merchants:      '/paypal/connected-v5/api/onboarding/merchants',
+    }
+  }
+</script>
+<script src="/js/paypal/connected-v5/onboarding.js"></script>
+
+<%- include('../../partials/footer', { showSidebar }) %>

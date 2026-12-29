@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= pageTitle %> — payment_playground</title>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/layout.css">
+  <link rel="stylesheet" href="/css/sandbox.css">
+  <script src="/js/theme.js"></script>
+</head>
+<body>
+
+<nav class="topbar" role="navigation" aria-label="Main navigation">
+  <a href="/" class="topbar-logo" aria-label="payment_playground home">
+    payment<span class="accent">_</span>playground
+    <span class="env-badge">SANDBOX</span>
+  </a>
+  <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode">☀ Light</button>
+</nav>
+
+<%
+  var entries = Object.entries(query || {})
+  var merchantId = query.merchantIdInPayPal || query.merchantId || query.merchant_id || ''
+  var trackingId = query.tracking_id || query.trackingId || ''
+  var backHref = '/paypal/connected-v5/onboarding' + (trackingId ? '?tracking_id=' + encodeURIComponent(trackingId) : '')
+%>
+
+<div class="sandbox-page" style="max-width: 960px; margin: 0 auto; padding: 24px;">
+  <div class="sandbox-header">
+    <span class="provider-badge badge-paypal">PayPal · Connected Path · Return URL</span>
+    <h1>商户接入返回</h1>
+    <p>商户在 PayPal 完成登录 / 授权后，PayPal 会把商户跳回这里（onboarding 表单里的 Return URL）</p>
+  </div>
+
+  <div class="sandbox-card" style="padding: 24px;">
+    <% if (merchantId) { %>
+      <div class="result-msg success" style="display:block">✓ 已收到商户标识 · merchant id: <strong><%= merchantId %></strong></div>
+    <% } %>
+
+    <% if (entries.length > 0) { %>
+      <div class="field-label" style="margin-bottom: 10px">PayPal 回传的 query 参数</div>
+      <div style="overflow-x: auto">
+        <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
+          <thead>
+            <tr style="text-align:left;color:var(--fg-muted)">
+              <th style="padding:8px 6px;border-bottom:1px solid var(--border)">参数</th>
+              <th style="padding:8px 6px;border-bottom:1px solid var(--border)">值</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% entries.forEach(function ([k, v]) { %>
+              <tr>
+                <td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= k %></td>
+                <td style="padding:8px 6px;border-bottom:1px solid var(--border);word-break:break-all"><%= typeof v === 'string' ? v : JSON.stringify(v) %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+    <% } else { %>
+      <div class="empty-state">
+        <p>没有收到 query 参数（直接访问了该页面）。</p>
+        <p>正常流程：商户完成授权后，PayPal 会带参数跳回这个地址。</p>
+      </div>
+    <% } %>
+
+    <div style="margin-top: 20px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
+      <a href="<%= backHref %>" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 18px;text-decoration:none;display:inline-flex;align-items:center">去 Onboarding 页</a>
+      <% if (trackingId) { %>
+        <span style="font-size:12px;color:var(--fg-muted)">已带上 tracking_id=<%= trackingId %>，在 onboarding 页点 Check status 刷新状态</span>
+      <% } else { %>
+        <span style="font-size:12px;color:var(--fg-muted)">在 onboarding 页用 tracking_id 点 Check status 刷新商户状态</span>
+      <% } %>
+    </div>
+  </div>
+</div>
+
+<script src="/js/collapse.js"></script>
+</body>
+</html>

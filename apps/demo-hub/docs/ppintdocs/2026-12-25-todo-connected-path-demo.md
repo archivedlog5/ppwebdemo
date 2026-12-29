@@ -1,17 +1,19 @@
 # Todo：Connected Path Demo
 
-日期：2026-12-25。完成即勾选。实现步骤详见 `2026-12-25-plan-connected-path-demo-v1.md`。
+日期：2026-12-25（2026-12-29 更新）。完成即勾选。实现步骤详见 `2026-12-29-plan-connected-path-demo-v2.md`（取代 v1）。
 
-## 第一期（进行中）
+> 2026-12-29：代码首次入库（此前仓库只有文档）；新增商户下拉框设计 `2026-12-29-design-connected-path-merchant-dropdown.md`。
 
-- [x] 0. 前置：`.env` 变量、`data/` 目录、`.gitignore`
-- [x] 1. 共享模块：`paypal-cp.js`、`connected-merchants.js`
-- [x] 2. Onboarding 产品（含 webhook 处理；代码已完成，待沙盒人工验证）
-- [x] 3. CP4 付款页：7 项 radio 代码已完成，待沙盒人工验证各支付方式
+## 第一期
+
+- [x] 0. 前置：`.env` / `.env.example` 变量、`.gitignore` 忽略 `data/connected-merchants.json`
+- [x] 1. 共享模块：`paypal-cp.js`、`connected-merchants.js` + 单元测试 `test/connected-path.test.js`
+- [x] 2. Onboarding 产品（含 webhook 处理；代码完成，待沙盒人工验证）
+- [x] 3. CP4 付款页：商户下拉框 + 7 项 radio 代码完成，待沙盒人工验证各支付方式
 - [x] 4. CP3 付款页
-- [x] 5. 路由挂载、`DESIGN.md` + `index.ejs` 登记橙色（**Supabase 登记产品的 SQL 待你执行后首页才出现卡片**）
-- [ ] 6. 文档同步（progress / test-cases / debug-log / 根 CLAUDE.md 中英文）
-
+- [x] 5. 路由挂载、`DESIGN.md` 登记橙色 `#FB923C`（**Supabase 登记产品的 SQL 待你执行后首页才出现卡片**）
+- [x] 6. 文档同步（progress / test-cases / debug-log / todos / CLAUDE.md 中英文）
+- [x] 6a. 商户下拉框（2026-12-29 设计：所有商户按状态分组，未就绪置灰不可选）
 - [ ] 7. **你来做：** 在 `.env` 填 `PAYPAL_CP_CLIENT_ID/SECRET/BN_CODE/PARTNER_ID`；执行 SQL 文档第 2 节并重启
 - [ ] 8. **沙盒人工验证：** onboarding → ready；CP4/CP3 各 radio；探针结论记入 `docs/debug-log.md`
 - [ ] 9. 退款用例（IWT 要求 2 成功 + 1 退款 + 1 拒付，见后续）

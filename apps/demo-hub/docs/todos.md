@@ -1,6 +1,21 @@
 # demo-hub — Todos
 
-最后更新：2026-12-21（PayPal JSSDK v5 Standalone Buttons 增加 ACDC CardFields）
+最后更新：2026-12-29（PayPal Connected Path connected-v5 首次实现）
+
+---
+
+## PayPal Connected Path（connected-v5）（2026-12-29）
+
+> 文档：`docs/ppintdocs/`（需求 / 设计 / 计划 v2 / SQL / todo）· 测试：`apps/demo-hub/test/connected-path.test.js`（`npm test`）
+
+- [x] **CP-1** — 共享模块 `config/paypal-cp.js`、`config/connected-merchants.js` + 单测；`.env.example` / `.env` 加 `PAYPAL_CP_*`；`.gitignore` 忽略 `data/connected-merchants.json`
+- [x] **CP-2** — Onboarding 产品（路由 + EJS + 前端 JS + webhook `MERCHANT.ONBOARDING.COMPLETED` 刷新）
+- [x] **CP-3** — checkout-cp4（商户下拉框分组置灰 + 7 个 radio + ACDC / Apple Pay / Google Pay）
+- [x] **CP-4** — checkout-cp3（复用 `checkout.js`，后端 `payee.merchant_id`、无 Auth-Assertion）
+- [x] **CP-5** — `app.js` 挂载 3 个路由；`DESIGN.md` SDK 深浅色表登记橙色 `#FB923C`
+- [ ] **CP-6** — 用户在 `.env` 填 `PAYPAL_CP_CLIENT_ID` / `PAYPAL_CP_CLIENT_SECRET` / `PAYPAL_CP_BN_CODE` / `PAYPAL_CP_PARTNER_ID`
+- [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
+- [ ] **CP-8** — 沙盒人工验证（`docs/test-cases.md` Connected Path 一节：CP4–CP7、CP-OB*、CP4-*、CP3-*、CP-PROBE）
 
 ---
 

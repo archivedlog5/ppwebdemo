@@ -58,6 +58,7 @@ payment-playground/
 │   │   │   ├── req/
 │   │   │   ├── design/
 │   │   │   ├── plans/
+│   │   │   ├── ppintdocs/          # Connected Path (PPCP) docs: requirements/design/plan/SQL/todo
 │   │   │   ├── todos.md
 │   │   │   ├── context.md
 │   │   │   ├── progress.md
@@ -65,7 +66,7 @@ payment-playground/
 │   │   │   └── test-cases.md
 │   │   └── src/
 │   │       ├── routes/
-│   │       │   ├── paypal/          # jssdk-v5, jssdk-v6, acdc, applepay,
+│   │       │   ├── paypal/          # jssdk-v5, jssdk-v6, connected-v5, acdc, applepay,
 │   │       │   │                    # googlepay, vault, apm, invoice, ...
 │   │       │   ├── braintree/       # dropin-ui, hosted-fields, ...
 │   │       │   ├── stripe/
@@ -267,6 +268,10 @@ Each payment product must have its own Express router file. File path mirrors th
 /paypal/jssdk-v6/vault          → routes/paypal/jssdk-v6/vault.js
 /paypal/jssdk-v5/paypal-button  → routes/paypal/jssdk-v5/paypal-button.js
 /paypal/jssdk-v5/acdc           → routes/paypal/jssdk-v5/acdc.js
+/paypal/connected-v5/onboarding     → routes/paypal/connected-v5/onboarding.js
+/paypal/connected-v5/checkout-cp4   → routes/paypal/connected-v5/checkout-cp4.js
+/paypal/connected-v5/checkout-cp3   → routes/paypal/connected-v5/checkout-cp3.js
+# Connected Path (PPCP; design done, code pending): see the "Connected Path (connected-v5)" section of apps/demo-hub/CLAUDE.md
 /braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
 /braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
 /braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js
@@ -281,7 +286,7 @@ Each payment product must have its own Express router file. File path mirrors th
 | Level | Rule | Example |
 |-------|------|---------|
 | provider | lowercase, no hyphens | `paypal`, `braintree` |
-| sdk_version | lowercase + kebab-case | `jssdk-v6`, `server-sdk`, `graphql` |
+| sdk_version | lowercase + kebab-case | `jssdk-v6`, `connected-v5`, `server-sdk`, `graphql` |
 | product_key | lowercase + kebab-case | `paypal-button`, `acdc`, `apple-pay` |
 
 Rules:

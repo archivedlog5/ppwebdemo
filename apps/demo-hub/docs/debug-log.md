@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-29 — Connected Path（connected-v5）首次实现 — 探针待确认项
+
+**状态：** 代码完成，单元测试 14/14 通过；沙盒实测待用户在 `.env` 填入 `PAYPAL_CP_*` 后执行。
+
+**待沙盒确认（对应设计 §7 探针，实测后回填本文件）：**
+- `merchant-integrations?tracking_id=` 响应形状：`extractMerchantId` 已兼容 `{ merchant_id }` / `{ merchant_integrations: [...] }` / `[...]`；空结果 / 404 当前按「仍 pending」处理
+- `merchant-integrations/{merchant_id}` 的 `products[]` / `capabilities[]` 结构（原样存 JSON）
+- CP4 下 ACDC 是否需要 client token；`card-client-token` 端点已实现（带 `PayPal-Auth-Assertion`），前端暂未使用
+- `PayPal-Auth-Assertion` 在 capture / GET order / client_token 上的处理是否被接受（CP4 每个请求都带）
+- 各 radio 的 `isEligible()` 结果（沙盒商户是否具备 Venmo / Pay Later / Apple Pay / Google Pay 资格）
+- referral 预填字段 `email_address`、`business_entity` 的沙盒接受情况（来自页面可选表单）
+
+**本地已验证：** 3 个页面渲染 200；`/api/onboarding/merchants` 空数组；create-order 缺参 / 非法 method 返回 400；无凭据时返回 500 及明确错误信息；`npm test` 14/14。
+
+---
+
 ## 2026-11-04 — webhook-listener / webhook-display — 两处致命问题（均已修复）
 
 **状态：** 两处根因均已确认并修复，`node --check` 通过；真实 PayPal webhook 端到端验证待用户执行。

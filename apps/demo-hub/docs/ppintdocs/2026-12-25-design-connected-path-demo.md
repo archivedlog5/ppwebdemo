@@ -42,7 +42,7 @@ Webhook：订阅 `MERCHANT.ONBOARDING.COMPLETED`，复用现有 webhook 监听�
 ## 3. 付款页（CP4 / CP3 共用前端）
 
 ```
-[ 商户下拉框（仅 status=ready） ]   金额 / 币种（沿用现有 #demo-amount / #demo-currency）
+[ 商户下拉框（列出所有商户，未就绪置灰不可选；见 2026-12-29-design-connected-path-merchant-dropdown.md） ]   金额 / 币种（沿用现有 #demo-amount / #demo-currency）
 
 ( ) PayPal   ( ) Pay Later   ( ) Venmo   ( ) BCDC   ( ) ACDC 卡   ( ) Apple Pay   ( ) Google Pay
 

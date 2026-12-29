@@ -107,6 +107,12 @@ app.use(v6, require('./routes/paypal/jssdk-v6/vault-paypal-setup-only'))
 app.use(v6, require('./routes/paypal/jssdk-v6/vault-acdc-setup-only'))
 app.use(v6, require('./routes/paypal/jssdk-v6/vault-acdc-with-purchase'))
 
+// ── PayPal Connected Path (PPCP) connected-v5 ───────────────────────
+const cp = '/paypal/connected-v5'
+app.use(cp, require('./routes/paypal/connected-v5/onboarding'))
+app.use(cp, require('./routes/paypal/connected-v5/checkout-cp4'))
+app.use(cp, require('./routes/paypal/connected-v5/checkout-cp3'))
+
 // ── Braintree server-sdk ─────────────────────────────────────────────
 const btSdk = '/braintree/server-sdk'
 app.use(btSdk, require('./routes/braintree/server-sdk/dropin-ui'))

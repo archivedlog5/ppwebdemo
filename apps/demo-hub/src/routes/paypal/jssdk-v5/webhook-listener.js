@@ -115,6 +115,16 @@ router.post("/webhook-listener", async (req, res) => {
     console.error("[webhook-listener] Failed to write webhook:", e.message);
   }
 
+  // Connected Path：商户完成接入 → 刷新本地商户状态（connected-v5）
+  if (eventType === "MERCHANT.ONBOARDING.COMPLETED") {
+    try {
+      const { handleOnboardingCompleted } = require("../connected-v5/onboarding");
+      await handleOnboardingCompleted(parsedBody);
+    } catch (e) {
+      console.error("[webhook-listener] connected-v5 onboarding update failed:", e.message);
+    }
+  }
+
   res.sendStatus(200);
 });
 
