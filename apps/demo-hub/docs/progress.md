@@ -2,6 +2,79 @@
 
 ---
 
+## 2026-12-29 — connected-v5：buttons 类 create-order 预填 Billing address（payment_source.paypal）
+
+- `src/config/paypal-cp.js` 的 `buildConnectedOrderBody`：`paypal` / `paylater` / `bcdc` 的 create-order body 增加
+  `payment_source.paypal = { ...SANDBOX_BUYER, experience_context: EXPERIENCE_CONTEXT }`
+  （name / address / email / phone 预填；PayPal 结账页与 BCDC 展开卡表单的 Billing address 自动带入）；`venmo` 不变（不带 payment_source）
+- 测试：`test/connected-path.test.js` 更新/新增用例（共 16 条）
+- **验证**：`npm test` 16/16；本地 harness + 真实沙盒凭据 POST create-order：`paypal` → id `14H46305ML181372M`、`bcdc` → id `7WN046702J6794931`（均 200 带 debugId，payment_source 被沙盒接受）
+- 文档：design §4 通用规则、test-cases（CP-UT3）
+
+**改动文件：**
+- `apps/demo-hub/src/config/paypal-cp.js`
+- `apps/demo-hub/test/connected-path.test.js`
+- `apps/demo-hub/docs/progress.md`（本条目）、`docs/test-cases.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
+
+---
+
+## 2026-12-29 — connected-v5 付款页：SDK 每商户只加载一次（全组件 + buyer-country=US）
+
+- 按讨论的方案 A 重构 `public/js/paypal/connected-v5/checkout.js`：
+  - SDK URL 固定为 `components=buttons,card-fields,funding-eligibility,applepay,googlepay&enable-funding=paylater,venmo&buyer-country=US&currency=...`，每个商户只加载一次
+  - radio 切换不再重载 SDK：每个支付方式一个持久 `.cp-method-slot`，首次选中才渲染对应控件，之后只切 `hidden`；Google Pay 的 `pay.google.com` 脚本首次选中时懒加载；Apple Pay / Google Pay 异步回调用 `slot.isConnected` 防陈旧
+  - 换商户才重载：`removeSdk()` 先 `window.paypal.__internal_destroy__()` 再移除脚本 / 置空 `window.paypal`，清空 slots 后按新商户重新加载
+  - 移除旧的 `renderSeq` 机制
+- `checkout-cp4.ejs` / `checkout-cp3.ejs`：占位 `<p>` 加 `id="payment-placeholder"`
+- 文档同步：design §3 SDK 加载规则、plan v2 追加、`CLAUDE.md`、test-cases（CP12 改写 + CP13/CP14）、progress
+- **验证**：headless Chrome + 真实 `PAYPAL_CP_*`：CP4 选商户只加载 1 次 SDK（`load PayPal SDK (all components)` 1 条），7 个 radio 依次切换 `window.paypal` 引用不变、slot 显隐正确、PayPal / Pay Later / BCDC / ACDC `isEligible=true`、Venmo `false` 显示不可用、Apple Pay localhost 提示、Google Pay config 正常；CP3 同样 1 次加载、0 异常；同商户重选（销毁+重载）后 Buttons / Applepay / CardFields / Googlepay 均在、无 Bootstrap Error；`npm test` 15/15
+
+**改动文件：**
+- `apps/demo-hub/src/public/js/paypal/connected-v5/checkout.js`
+- `apps/demo-hub/src/views/paypal/connected-v5/checkout-cp4.ejs`
+- `apps/demo-hub/src/views/paypal/connected-v5/checkout-cp3.ejs`
+- `apps/demo-hub/CLAUDE.md`
+- `apps/demo-hub/docs/progress.md`（本条目）、`docs/test-cases.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
+
+---
+
+## 2026-12-29 — 修复 connected-v5 付款页切换 radio 报 `window.paypal.Buttons is not a function`
+
+- **根因**：重载 PayPal SDK 时没调用 SDK 自身 teardown，旧实例的 `paypal-buttons` custom element / zoid 监听还在，新 SDK bootstrap 抛 `Can not register multiple components with the same tag: paypal-buttons` / `Request listener already exists ...`，`Buttons` 挂不上新 `window.paypal`
+- **修复**：`public/js/paypal/connected-v5/checkout.js` 的 `removeSdk()` 在移除 script 前先调用 `window.paypal.__internal_destroy__()`（try/catch 包裹）
+- CP4 / CP3 共用 `checkout.js`，两者一起修好
+- **验证**：headless Chrome + 本地 harness + 真实凭据：CP4 merchant → Pay Later → PayPal、CP3 merchant → BCDC → PayPal 均 `typeof window.paypal.Buttons === 'function'`、`isEligible: true`、无 Bootstrap Error；`npm test` 15/15
+- 详见 `docs/debug-log.md` 2026-12-29 条目
+
+**改动文件：**
+- `apps/demo-hub/src/public/js/paypal/connected-v5/checkout.js`
+- `apps/demo-hub/docs/debug-log.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`
+
+---
+
+## 2026-12-29 — Connected Path：onboarding 页新增 partner.js mini-browser 站内注册链接
+
+对应 PayPal 文档「Onboard sellers before payment」第 3 节「Add signup link to your site」：
+
+- `views/paypal/connected-v5/onboarding.ejs`：页面加载 `https://www.paypal.com/webapps/merchantboarding/js/lib/lightbox/partner.js`；action_url 区新增 `<a id="referral-partnerjs-link" data-paypal-button="true" target="PPFrame">Sign up for PayPal</a>`
+- `public/js/paypal/connected-v5/onboarding.js`：拿到 action_url 后设置 href = `<action_url>&displayMode=minibrowser`（无 `?` 时用 `?`）；保留 Copy / Open ↗ 普通跳转
+- 文档同步：design / plan v2 追加 / ppintdocs todo（原「partner.js 站内注册」todo 勾掉）/ todos / test-cases / CLAUDE.md
+- **验证**：EJS 编译通过；harness 渲染 onboarding 200，页面含 `data-paypal-button="true"`、`target="PPFrame"`、partner.js、`displayMode=minibrowser`
+
+**改动文件：**
+- `apps/demo-hub/src/views/paypal/connected-v5/onboarding.ejs`
+- `apps/demo-hub/src/public/js/paypal/connected-v5/onboarding.js`
+- `apps/demo-hub/CLAUDE.md`
+- `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+
+---
+
 ## 2026-12-29 — Supabase keep-alive（防止免费项目长时间无访问被暂停）
 
 - 新增 `src/config/supabase-keepalive.js`：`startKeepAlive()` 每天一次对 `demohub.products` 做一次 `select product_key limit 1`（`pingOnce()`，默认 24h）；间隔可用 `SUPABASE_KEEPALIVE_INTERVAL_MS` 覆盖（最小 60s）；`setInterval(...).unref()` 不阻塞进程退出；缺 `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` 时跳过

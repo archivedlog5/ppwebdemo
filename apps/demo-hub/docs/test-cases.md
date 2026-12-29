@@ -440,13 +440,13 @@
 > 路由：`/paypal/connected-v5/onboarding`、`/paypal/connected-v5/checkout-cp4`、`/paypal/connected-v5/checkout-cp3` · 文档：`docs/ppintdocs/` · 单元测试：`cd apps/demo-hub && npm test`（`test/connected-path.test.js`）
 > 前提：`.env` 已填 `PAYPAL_CP_*`；Supabase 已执行 SQL 第 2 节并重启。
 
-### 单元测试（`npm test`，15 用例）
+### 单元测试（`npm test`，16 用例）
 
 | ID | 用例 | 期望 | 状态 |
 |----|------|------|------|
 | CP-UT1 | `buildAuthAssertion` | 三段、末尾为点、`iss`/`payer_id` 正确、base64url 无 padding；缺 merchantId 抛错 | ✅ |
 | CP-UT2 | `buildPartnerHeaders` | 带 merchantId 有 `PayPal-Auth-Assertion`；不带则没有；含 BN Code、Request-ID | ✅ |
-| CP-UT3 | `buildConnectedOrderBody` | CP4 无 payee；CP3 有 `payee.merchant_id`；acdc / applepay / googlepay 的 `payment_source` 正确 | ✅ |
+| CP-UT3 | `buildConnectedOrderBody` | CP4 无 payee；CP3 有 `payee.merchant_id`；`paypal` / `paylater` / `bcdc` 带 `payment_source.paypal`（SANDBOX_BUYER 的 name/address/email/phone + experience_context）；`venmo` 不带 payment_source；acdc / applepay / googlepay 的 `payment_source` 正确 | ✅ |
 | CP-UT4 | `connected-merchants` | 空 / 非法 JSON 返回 []；upsert 保留 created_at；update 改 status；find 正常 | ✅ |
 | CP-UT5 | onboarding 纯函数 | `extractMerchantId` 兼容响应形状；`deriveStatus` 两布尔都 true 才 ready；`buildReferralBody` 固定字段正确 | ✅ |
 | CP-UT6 | `reconcileReturnMerchant` | tracking_id 命中已有记录 → 更新 merchant_id；无记录 → 新建 pending；仅 merchantId → 按 merchant_id 匹配；未知 → null | ✅ |
@@ -467,6 +467,10 @@
 | CP9a | Return 页自动更新（tracking_id 命中） | 本地有 pending 记录 `t-1`，访问 `return?tracking_id=t-1&merchantIdInPayPal=ABC123` | 200；query 参数全展示；本地记录 `merchant_id` 更新为 `ABC123`；自动刷新（无凭据时显示刷新失败但记录保留，有凭据时刷新为 ready/not_ready）；「去 Onboarding 页」链接带 `?tracking_id=t-1` | ✅（2026-12-29 harness）|
 | CP9b | Return 页匹配 / 新建 / 未匹配 | ① `return?tracking_id=t-new&merchantIdInPayPal=M2`（无记录）② `return?merchantIdInPayPal=ABC123` ③ `return?merchantIdInPayPal=NOPE` | ① 新建 pending 记录（带 merchant_id=M2）② 按 merchant_id 命中 `t-1` ③ 显示「未匹配到本地商户」，不写本地文件 | ✅（2026-12-29 harness）|
 | CP10 | Fee Table base URI | `GET /paypal/connected-v5/fee-table` | 200；HTML 说明页：demo 占位费率表（注明非官方）+ Logo/Return/Fee Table 三个 URL 清单 | ✅（2026-12-29 harness）|
+| CP11 | partner.js mini-browser 链接 | 打开 onboarding 页 | 页面加载 partner.js；action_url 区有 `data-paypal-button="true"` + `target="PPFrame"` 的「Sign up for PayPal」链接；生成链接后其 href = `<action_url>&displayMode=minibrowser` | ✅ 渲染部分（2026-12-29 harness）；弹窗实测待沙盒 ⬜ |
+| CP12 | 切换 radio 复用同一 SDK | 选 ready 商户 → 依次切 PayPal / Pay Later / Venmo / BCDC / ACDC / Apple Pay / Google Pay / 切回 PayPal（CP4、CP3 各一次） | 只为该商户加载 1 次 SDK（`load PayPal SDK (all components)` 日志 1 条）、`window.paypal` 引用不变、每次可见 slot 只有当前支付方式、无 `Bootstrap Error`；不可用的 radio 显示 `Unavailable for this merchant: …` | ✅（2026-12-29 headless Chrome：CP4 7 个 radio、CP3 PayPal↔Pay Later↔BCDC；Venmo `isEligible=false`、Apple Pay localhost 提示）|
+| CP13 | SDK URL 参数 | 选 ready 商户后看 `<script data-cp-sdk>` 的 src | 含 `components=buttons,card-fields,funding-eligibility,applepay,googlepay`、`enable-funding=paylater,venmo`、`buyer-country=US`、`merchant-id=<ready merchant>`、`data-partner-attribution-id=<BN>` | ✅（2026-12-29 headless Chrome）|
+| CP14 | 换商户重载 SDK | 重新选择同一 / 另一商户 | 旧 SDK 先 `__internal_destroy__` 再重载；`typeof paypal.Buttons === 'function'`、组件齐全（Applepay / Buttons / CardFields / Googlepay）、无 Bootstrap Error；slots 清空后只重建当前支付方式 | ✅（2026-12-29 headless Chrome：同商户重选触发重载验证）|
 
 ### 沙盒人工验证（需 `.env` 凭据）
 

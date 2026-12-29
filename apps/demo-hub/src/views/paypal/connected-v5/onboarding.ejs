@@ -42,6 +42,10 @@
         <button id="btn-copy-url" class="pay-btn" type="button" style="width:auto;padding:0 14px">Copy</button>
         <a id="referral-open-link" href="#" target="_blank" rel="noopener" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 14px;text-decoration:none;display:inline-flex;align-items:center">Open ↗</a>
       </div>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <a id="referral-partnerjs-link" data-paypal-button="true" href="#" target="PPFrame" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 14px;text-decoration:none;display:inline-flex;align-items:center">Sign up for PayPal</a>
+        <span style="font-size:12px;color:var(--fg-muted)">partner.js mini-browser — opens the PayPal signup flow in an in-page lightbox (&amp;displayMode=minibrowser)</span>
+      </div>
     </div>
   </div>
 
@@ -88,6 +92,19 @@
       merchants:      '/paypal/connected-v5/api/onboarding/merchants',
     }
   }
+</script>
+<%# PayPal partner.js lightbox（mini-browser 站内注册）：把带 data-paypal-button="true" 的链接在页内 PPFrame 打开 %>
+<script>
+  (function(d, s, id) {
+    var js, ref = d.getElementsByTagName(s)[0];
+    if (!d.getElementById(id)) {
+      js = d.createElement(s);
+      js.id = id;
+      js.async = true;
+      js.src = "https://www.paypal.com/webapps/merchantboarding/js/lib/lightbox/partner.js";
+      ref.parentNode.insertBefore(js, ref);
+    }
+  }(document, "script", "paypal-js"));
 </script>
 <script src="/js/paypal/connected-v5/onboarding.js"></script>
 

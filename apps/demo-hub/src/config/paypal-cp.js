@@ -189,7 +189,15 @@ function buildConnectedOrderBody(opts) {
   const topLevel = {};
   const sca = scaMethod || "SCA_WHEN_REQUIRED";
 
-  if (paymentMethod === "acdc") {
+  if (paymentMethod === "paypal" || paymentMethod === "paylater" || paymentMethod === "bcdc") {
+    // 预填买家 name / address / email / phone（PayPal 结账页与 BCDC 展开卡表单的 Billing address 预填）
+    topLevel.payment_source = {
+      paypal: {
+        ...C.SANDBOX_BUYER,
+        experience_context: C.EXPERIENCE_CONTEXT,
+      },
+    };
+  } else if (paymentMethod === "acdc") {
     topLevel.payment_source = {
       card: {
         name: cardholderName || "",

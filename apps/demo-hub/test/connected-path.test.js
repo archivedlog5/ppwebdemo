@@ -56,7 +56,7 @@ test("buildPartnerHeaders: 不传 merchantId 时没有 Auth-Assertion（CP3）",
   assert.equal(h["PayPal-Partner-Attribution-Id"], "PARTNER_BN_CODE");
 });
 
-test("buildConnectedOrderBody: CP4 + paypal 不带 payee / payment_source", () => {
+test("buildConnectedOrderBody: CP4 + paypal 无 payee，带 payment_source.paypal 预填买家 name/address", () => {
   const body = cp.buildConnectedOrderBody({
     amount: "100.00",
     currency: "USD",
@@ -67,8 +67,35 @@ test("buildConnectedOrderBody: CP4 + paypal 不带 payee / payment_source", () =
   assert.equal(body.intent, "CAPTURE");
   assert.equal(body.purchase_units[0].amount.value, "100.00");
   assert.equal(body.purchase_units[0].payee, undefined);
-  assert.equal(body.payment_source, undefined);
   assert.equal(body.purchase_units[0].items[0].name, "Monkey Toy");
+  assert.equal(body.payment_source.paypal.email_address, "cwenup@personal.com");
+  assert.deepEqual(body.payment_source.paypal.name, { given_name: "Cross", surname: "Wen" });
+  assert.equal(body.payment_source.paypal.address.address_line_1, "123 Townsend St");
+  assert.equal(body.payment_source.paypal.address.postal_code, "94107");
+  assert.ok(body.payment_source.paypal.phone.phone_number.national_number);
+  assert.ok(body.payment_source.paypal.experience_context.brand_name);
+});
+
+test("buildConnectedOrderBody: paylater / bcdc 同样带 payment_source.paypal；venmo 不带", () => {
+  for (const method of ["paylater", "bcdc"]) {
+    const b = cp.buildConnectedOrderBody({
+      amount: "10.00",
+      currency: "USD",
+      paymentMethod: method,
+      merchantId: "M1",
+      mode: "cp4",
+    });
+    assert.equal(b.payment_source.paypal.name.surname, "Wen", method);
+    assert.equal(b.payment_source.paypal.address.postal_code, "94107", method);
+  }
+  const venmo = cp.buildConnectedOrderBody({
+    amount: "10.00",
+    currency: "USD",
+    paymentMethod: "venmo",
+    merchantId: "M1",
+    mode: "cp4",
+  });
+  assert.equal(venmo.payment_source, undefined);
 });
 
 test("buildConnectedOrderBody: CP3 带 payee.merchant_id", () => {

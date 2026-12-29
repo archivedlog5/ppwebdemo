@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-29 — connected-v5 付款页切换 radio 报 `window.paypal.Buttons is not a function`
+
+**现象：** checkout-cp4 / checkout-cp3 选商户后切到 Pay Later / BCDC（或再切回 PayPal），页面显示 `✗ window.paypal.Buttons is not a function`，`window.paypal` 只有 `version / FUNDING / getCorrelationID`。
+
+**根因：** `checkout.js` 重载 PayPal JS SDK 时只移除了旧 `<script>` 并 `window.paypal = undefined`，没有调用 SDK 自己的 teardown。旧 SDK 实例注册的全局 custom element `paypal-buttons` 和 zoid 监听仍在，新 SDK bootstrap 被 catch 后 `Buttons` 挂不上新对象：
+- `Bootstrap Error for buttons: Can not register multiple components with the same tag: paypal-buttons`
+- `Bootstrap Error for common: Request listener already exists for zoid_allow_delegate_three_domain_secure on domain https://www.sandbox.paypal.com for wildcard window`
+
+**修复：** `public/js/paypal/connected-v5/checkout.js` 的 `removeSdk()` 在移除脚本 / 清空 `window.paypal` 之前先调用 `window.paypal.__internal_destroy__()`（SDK 自带销毁：调用各组件 destroy、清理监听、delete window.paypal）。
+
+**验证：** headless Chrome（CDP）+ 本地 harness + 真实 `PAYPAL_CP_*` 实测：checkout-cp4 merchant → Pay Later → PayPal、checkout-cp3 merchant → BCDC → PayPal 均 `typeof paypal.Buttons === 'function'`、`isEligible: true`、无 Bootstrap 报错。CP4/CP3 共用同一份 `checkout.js`，两者同时修复。
+
+**文件：** `src/public/js/paypal/connected-v5/checkout.js`
+
+---
+
 ## 2026-12-29 — Connected Path（connected-v5）首次实现 — 探针待确认项
 
 **状态：** 代码完成，单元测试 14/14 通过；沙盒实测待用户在 `.env` 填入 `PAYPAL_CP_*` 后执行。

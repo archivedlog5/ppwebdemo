@@ -232,7 +232,9 @@ API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboard
 - 每个请求必带 `PayPal-Partner-Attribution-Id`（BN Code）和 `PayPal-Request-ID`（UUID）；保存并向前端展示响应里的 `PayPal-Debug-Id`
 - CP4 与 CP3 共用前端 `public/js/paypal/connected-v5/checkout.js`（按 `window.DEMO.mode` 区分 `'cp4' | 'cp3'`），差异只在后端
 - 付款页商户下拉框：原生 `<select>` + `<optgroup>` 列出**所有**商户——「可收款」组为 `status=ready`；`pending` / `not_ready` 放「未就绪」组并 `<option disabled>` 置灰 + 状态标签（`pending（等待商户授权）` / `not_ready（邮箱未确认 | 暂不可收款）`）。初始占位「请选择商户」，不自动选中；切换商户要销毁并重载 SDK（`merchant-id` 变化）并重新做 `isEligible()`
+- SDK 加载：每个商户只加载**一次**全组件 SDK（`components=buttons,card-fields,funding-eligibility,applepay,googlepay` + `enable-funding=paylater,venmo` + `buyer-country=US`）；radio 切换只切 slot 显示 / 首次选中懒初始化，不重载 SDK；换商户才重载，重载前先 `window.paypal.__internal_destroy__()`（否则 Bootstrap Error）
 - 商户数据：第一期存本地 JSON `data/connected-merchants.json`（加入 `.gitignore`），`onboarding/merchants` 返回全部商户；JSON 结构与 Supabase 表见 `docs/ppintdocs/2026-12-25-design-connected-path-demo.md` §5、`2026-12-25-sql-connected-path-demo.md`
+- Onboarding 页 action_url 支持两种打开方式：普通跳转（Copy / Open ↗）和 `partner.js` mini-browser 弹窗（页面加载 partner.js，链接 `data-paypal-button="true"` + `target="PPFrame"` + `href=<action_url>&displayMode=minibrowser`）
 - 首页颜色：`paypal / connected-v5` 登记橙色 `#FB923C`（深档 `#EA580C` 预留），有意与蓝色家族区分
 
 ## 路由工厂模式

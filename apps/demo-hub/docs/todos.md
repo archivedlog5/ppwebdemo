@@ -14,6 +14,7 @@
 - [x] **CP-4** — checkout-cp3（复用 `checkout.js`，后端 `payee.merchant_id`、无 Auth-Assertion）
 - [x] **CP-5** — `app.js` 挂载 3 个路由；`DESIGN.md` SDK 深浅色表登记橙色 `#FB923C`
 - [x] **CP-9** — Return 页自动记录/刷新商户（create-referral 的 return_url 带 `?tracking_id=`；Return 页按 tracking_id / merchantIdInPayPal 匹配或新建本地记录并自动刷新状态）；配置用 URL 页面（Logo / Return / Fee Table base URI）
+- [x] **CP-10** — Onboarding 页 `partner.js` mini-browser 站内注册链接（`data-paypal-button="true"` + `displayMode=minibrowser`）
 - [ ] **CP-6** — 用户在 `.env` 填 `PAYPAL_CP_CLIENT_ID` / `PAYPAL_CP_CLIENT_SECRET` / `PAYPAL_CP_BN_CODE` / `PAYPAL_CP_PARTNER_ID`
 - [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
 - [ ] **CP-8** — 沙盒人工验证（`docs/test-cases.md` Connected Path 一节：CP4–CP7、CP-OB*、CP4-*、CP3-*、CP-PROBE）

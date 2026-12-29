@@ -38,7 +38,11 @@ Referral 请求体要点：
 
 Webhook：订阅 `MERCHANT.ONBOARDING.COMPLETED`，复用现有 webhook 监听（`webhook-listener`），收到后按 `tracking_id` 或 merchant_id 刷新本地状态。`webhook-display` 可直接看到事件。
 
-页面区域：①创建链接表单 ②链接结果（可复制、可 `partner.js` 打开） ③商户列表（状态、merchant_id、刷新按钮） ④最近一次 API 的 `PayPal-Debug-Id` 和原始响应折叠区。
+页面区域：①创建链接表单 ②链接结果（可复制、可 Open ↗ 新标签、可 `partner.js` 站内 mini-browser 弹窗） ③商户列表（状态、merchant_id、刷新按钮） ④最近一次 API 的 `PayPal-Debug-Id` 和原始响应折叠区。
+
+Signup link 的两种打开方式（对应 PayPal 文档「Add signup link to your site」）：
+- 普通跳转：`action_url` 复制 / 新标签打开。
+- `partner.js` mini-browser：页面加载 `https://www.paypal.com/webapps/merchantboarding/js/lib/lightbox/partner.js`，链接 `<a id="referral-partnerjs-link" data-paypal-button="true" target="PPFrame" href="<action_url>&displayMode=minibrowser">Sign up for PayPal</a>`（拿到 action_url 后由 JS 设置 href；URL 无 `?` 时用 `?`），点击在页内 PPFrame lightbox 打开 PayPal 注册流。
 
 Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）：
 - 展示 PayPal 回传的 query 参数（突出 `merchantIdInPayPal` / `merchantId`）。
@@ -60,8 +64,9 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 [ 结果区：showResult + PayPal-Debug-Id ]
 ```
 
-- SDK 加载：`https://www.paypal.com/sdk/js?client-id=<PARTNER_CLIENT_ID>&merchant-id=<SELLER_MERCHANT_ID>&components=...&currency=...`，脚本标签加 `data-partner-attribution-id=<BN_CODE>`。
-- 商户或 radio 切换时重载 SDK（`merchant-id` 和 `components` 会变）。各 radio 需要的 components：PayPal / Pay Later / Venmo / BCDC 用 `buttons`（加 `enable-funding=paylater,venmo`）；ACDC 用 `card-fields`；Apple Pay / Google Pay 用 `applepay` / `googlepay`（Google Pay 另需 Google 的 JS）。
+- SDK 加载（每个商户只加载**一次**全组件 SDK，2026-12-29 改）：`https://www.paypal.com/sdk/js?client-id=<PARTNER_CLIENT_ID>&merchant-id=<SELLER_MERCHANT_ID>&components=buttons,card-fields,funding-eligibility,applepay,googlepay&enable-funding=paylater,venmo&buyer-country=US&currency=...`，脚本标签加 `data-partner-attribution-id=<BN_CODE>`。
+- radio 切换**不再重载 SDK**（同 `jssdk-v5/buttons` 一次加载多组件模式）：每个支付方式一个持久 slot，首次选中才渲染对应控件，之后只切 `hidden`；Google Pay 的 `pay.google.com` 脚本在第一次选中 Google Pay 时才加载。
+- 换商户才重载 SDK（`merchant-id` 在 SDK URL 里）：重载前先调用 `window.paypal.__internal_destroy__()` 销毁旧实例（否则 `paypal-buttons` custom element / zoid 监听残留导致 Bootstrap Error），再移除旧脚本、置空 `window.paypal`、加载新 SDK；清空 slots。
 - 每个 radio 渲染前先做资格检查（`isEligible()`），不可用则显示"该商户不可用：<原因>"，不留空白。
 - Apple Pay 只能在 `pp.cwen5.com` 下用（域名证书规则）；本地 localhost 下该项显示提示。
 - 页面 JS 用 IIFE，按 `window.DEMO` 读取 URL 和模式（`mode: 'cp4' | 'cp3'`），含 `inspect()` 和关键探针（前缀 `[CP-PROBE]`）。
@@ -98,6 +103,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 - `PayPal-Request-ID` 每次请求生成 UUID。
 - 币种白名单和零小数位货币取整沿用现有规则。
 - 创建订单带行项目（沿用 `C.DEMO_ITEM`），让 PayPal 结账页完整展示。
+- buttons 类（`paypal` / `paylater` / `bcdc`）的 create-order body 带 `payment_source.paypal = { ...SANDBOX_BUYER, experience_context: EXPERIENCE_CONTEXT }`：预填买家 name / address / email / phone（PayPal 结账页与 BCDC 展开卡表单的 Billing address 预填）；`venmo` 不带 `payment_source`。
 - 错误响应原样透传（含 `debug_id`），前端展示，不吞掉。
 
 ## 5. 数据

@@ -171,3 +171,5 @@
 - `POST api/onboarding/create-referral` 的 `return_url` 改为 `/paypal/connected-v5/onboarding/return?tracking_id=<tracking_id>`。
 - 支持页面：`GET /fee-table`（Fee Table base URI，HTML 说明页，占位费率 + 三个 URL 清单）、`public/img/connected-v5-logo.png|.svg`（Logo URL）。
 - 测试：`test/connected-path.test.js` 新增 `reconcileReturnMerchant` 用例（共 15 条）。
+- Onboarding 页 action_url 区新增 `partner.js` mini-browser 弹窗链接（`data-paypal-button="true"`、`target="PPFrame"`、`href=<action_url>&displayMode=minibrowser`，页面加载 partner.js）。
+- 付款页 SDK 改为「每商户加载一次全组件」：`components=buttons,card-fields,funding-eligibility,applepay,googlepay` + `enable-funding=paylater,venmo` + `buyer-country=US`；radio 切换只切 slot 显示 / 首次选中懒初始化，不重载 SDK；换商户才重载（先 `__internal_destroy__`）。

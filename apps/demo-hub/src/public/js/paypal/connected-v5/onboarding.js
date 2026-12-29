@@ -182,6 +182,12 @@
           $('referral-link-box').hidden = false
           $('referral-action-url').value = d.action_url
           $('referral-open-link').href = d.action_url
+          // partner.js mini-browser：<action_url>&displayMode=minibrowser（data-paypal-button="true" 的链接）
+          var partnerLink = $('referral-partnerjs-link')
+          if (partnerLink) {
+            var sep = d.action_url.indexOf('?') === -1 ? '?' : '&'
+            partnerLink.href = d.action_url + sep + 'displayMode=minibrowser'
+          }
           showResult('✓ Referral link created. After the merchant authorizes, PayPal redirects to the Return page which auto-updates the status (or click Check status later)', 'success')
         } else {
           showResult('✓ Created, but the response has no action_url (see raw response below)', 'info')

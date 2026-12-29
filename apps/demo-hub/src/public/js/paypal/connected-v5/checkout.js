@@ -16,20 +16,25 @@
   var MIN_AMOUNT = 1.00
   var MAX_AMOUNT = 30000.00
 
+  // SDK 每个商户只加载一次（全组件），radio 切换只是显示对应控件 / 首次选中懒初始化
+  var GOOGLE_PAY_SCRIPT = 'https://pay.google.com/gp/p/js/pay.js'
   var PAYMENT_METHODS = {
-    paypal:    { label: 'PayPal',     kind: 'buttons',    funding: 'paypal',   components: 'buttons',    enableFunding: 'paylater,venmo' },
-    paylater:  { label: 'Pay Later',  kind: 'buttons',    funding: 'paylater', components: 'buttons',    enableFunding: 'paylater,venmo' },
-    venmo:     { label: 'Venmo',      kind: 'buttons',    funding: 'venmo',    components: 'buttons',    enableFunding: 'paylater,venmo' },
-    bcdc:      { label: 'BCDC',       kind: 'buttons',    funding: 'card',     components: 'buttons',    enableFunding: 'paylater,venmo', expandCardForm: true },
-    acdc:      { label: 'ACDC Card',    kind: 'cardfields', components: 'card-fields' },
-    applepay:  { label: 'Apple Pay',  kind: 'applepay',   components: 'applepay' },
-    googlepay: { label: 'Google Pay', kind: 'googlepay',  components: 'googlepay', extraScript: 'https://pay.google.com/gp/p/js/pay.js' },
+    paypal:    { label: 'PayPal',     kind: 'buttons',    funding: 'paypal' },
+    paylater:  { label: 'Pay Later',  kind: 'buttons',    funding: 'paylater' },
+    venmo:     { label: 'Venmo',      kind: 'buttons',    funding: 'venmo' },
+    bcdc:      { label: 'BCDC',       kind: 'buttons',    funding: 'card', expandCardForm: true },
+    acdc:      { label: 'ACDC Card',  kind: 'cardfields' },
+    applepay:  { label: 'Apple Pay',  kind: 'applepay' },
+    googlepay: { label: 'Google Pay', kind: 'googlepay' },
   }
 
   var state = {
     merchantId: '',
     method: 'paypal',
-    renderSeq: 0,
+    sdkMerchantId: '',   // 当前已加载 SDK 对应的商户（一个商户只加载一次全组件 SDK）
+    sdkLoadingFor: '',
+    sdkPromise: null,
+    rendered: {},        // methodKey -> 是否已为该商户渲染过控件（radio 切换只切显示）
     cardFields: null,
     applepayInstance: null,
     applepayConfig: null,
@@ -141,22 +146,66 @@
   function showPlaceholder(text) {
     var container = $('payment-container')
     if (!container) return
-    container.innerHTML = ''
-    var p = document.createElement('p')
-    p.style.cssText = 'color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0'
-    p.textContent = text
-    container.appendChild(p)
+    var ph = $('payment-placeholder')
+    if (!ph) {
+      ph = document.createElement('p')
+      ph.id = 'payment-placeholder'
+      ph.style.cssText = 'color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0'
+      container.appendChild(ph)
+    }
+    ph.style.display = ''
+    ph.textContent = text
+    var slots = container.querySelectorAll('.cp-method-slot')
+    for (var i = 0; i < slots.length; i++) slots[i].hidden = true
   }
 
-  function showUnavailable(reason) {
-    var container = $('payment-container')
-    if (!container) return
-    container.innerHTML = ''
+  function hidePlaceholder() {
+    var ph = $('payment-placeholder')
+    if (ph) ph.style.display = 'none'
+  }
+
+  function showUnavailable(reason, slot) {
+    console.warn('[CP-PROBE] unavailable:', reason)
+    var host = slot || $('payment-container')
+    if (!host) return
+    host.innerHTML = ''
     var p = document.createElement('p')
     p.style.cssText = 'color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0'
     p.textContent = 'Unavailable for this merchant: ' + reason
-    container.appendChild(p)
-    console.warn('[CP-PROBE] unavailable:', reason)
+    host.appendChild(p)
+  }
+
+  // 每个支付方式一个持久 slot（同一商户内不重建）；radio 切换只切 hidden
+  function clearSlots() {
+    var container = $('payment-container')
+    if (container) container.innerHTML = ''
+    state.rendered = {}
+  }
+
+  function showMethod(methodKey) {
+    var container = $('payment-container')
+    var method = PAYMENT_METHODS[methodKey]
+    if (!container || !method) return
+    hidePlaceholder()
+    var slots = container.querySelectorAll('.cp-method-slot')
+    for (var i = 0; i < slots.length; i++) slots[i].hidden = true
+
+    var slot = container.querySelector('.cp-method-slot[data-method="' + methodKey + '"]')
+    if (!slot) {
+      slot = document.createElement('div')
+      slot.className = 'cp-method-slot'
+      slot.setAttribute('data-method', methodKey)
+      container.appendChild(slot)
+    }
+    slot.hidden = false
+
+    if (!state.rendered[methodKey]) {
+      state.rendered[methodKey] = true
+      if (method.kind === 'buttons') renderButtons(method, slot)
+      else if (method.kind === 'cardfields') renderCardFields(slot)
+      else if (method.kind === 'applepay') renderApplePay(slot)
+      else if (method.kind === 'googlepay') renderGooglePay(slot)
+    }
   }
 
   // ── 商户下拉框（2026-12-29 设计）─────────────────────────────────────
@@ -275,6 +324,16 @@
   }
 
   function removeSdk() {
+    // PayPal SDK v5 会注册全局 custom element（paypal-buttons）和 zoid 监听；
+    // 重载 SDK 前必须调用它自己的 __internal_destroy__ 清理，否则新 SDK bootstrap 会报
+    // "Can not register multiple components with the same tag: paypal-buttons"
+    try {
+      if (window.paypal && typeof window.paypal.__internal_destroy__ === 'function') {
+        window.paypal.__internal_destroy__()
+      }
+    } catch (e) {
+      console.warn('[CP-PROBE] __internal_destroy__ failed:', e && e.message)
+    }
     var old = document.querySelectorAll('script[data-cp-sdk]')
     for (var i = 0; i < old.length; i++) old[i].remove()
     window.paypal = undefined
@@ -285,18 +344,34 @@
     state.googlepayClient = null
   }
 
-  function loadPaypalSdk(method, merchantId) {
+  // 每个商户只加载一次「全组件」SDK（buttons + card-fields + applepay + googlepay），
+  // radio 切换只切显示 / 懒初始化控件，不再重载 SDK；换商户才重载（先 __internal_destroy__）。
+  function loadPaypalSdk(merchantId) {
     removeSdk()
     var params =
       'client-id=' + encodeURIComponent(window.DEMO.partnerClientId) +
       '&merchant-id=' + encodeURIComponent(merchantId) +
-      '&components=' + method.components +
+      '&components=buttons,card-fields,funding-eligibility,applepay,googlepay' +
+      '&enable-funding=paylater,venmo' +
+      '&buyer-country=US' +
       '&currency=' + encodeURIComponent(getCurrency())
-    if (method.enableFunding) params += '&enable-funding=' + method.enableFunding
     var attrs = { 'data-cp-sdk': '1' }
     if (window.DEMO.bnCode) attrs['data-partner-attribution-id'] = window.DEMO.bnCode
-    console.log('[CP-PROBE] load PayPal SDK:', params, attrs)
+    console.log('[CP-PROBE] load PayPal SDK (all components):', params, attrs)
     return loadScript('https://www.paypal.com/sdk/js?' + params, attrs)
+  }
+
+  function ensureSdkLoaded(merchantId) {
+    if (state.sdkMerchantId === merchantId && window.paypal) return Promise.resolve()
+    if (state.sdkLoadingFor === merchantId && state.sdkPromise) return state.sdkPromise
+    state.sdkLoadingFor = merchantId
+    state.sdkMerchantId = ''
+    state.sdkPromise = loadPaypalSdk(merchantId).then(function () {
+      if (state.sdkLoadingFor !== merchantId) return
+      if (typeof window.paypal === 'undefined') throw new Error('PayPal SDK failed to load')
+      state.sdkMerchantId = merchantId
+    })
+    return state.sdkPromise
   }
 
   // ── 后端 API ─────────────────────────────────────────────────────────
@@ -369,40 +444,34 @@
   // ── 渲染入口 ─────────────────────────────────────────────────────────
   function renderCurrentMethod() {
     if (!state.merchantId) return
-    var methodKey = state.method
-    var method = PAYMENT_METHODS[methodKey]
+    var method = PAYMENT_METHODS[state.method]
     if (!method) return
-    var seq = ++state.renderSeq
+    var merchantId = state.merchantId
     clearResult()
-    showPlaceholder('Loading ' + method.label + '...')
 
-    Promise.resolve()
+    // SDK 已为该商户加载过 → 直接显示对应控件（首次选中才初始化），不重载 SDK
+    if (state.sdkMerchantId === merchantId && window.paypal) {
+      showMethod(state.method)
+      return
+    }
+
+    showPlaceholder('Loading ' + method.label + '...')
+    ensureSdkLoaded(merchantId)
       .then(function () {
-        var loads = [loadPaypalSdk(method, state.merchantId)]
-        if (method.extraScript && !(window.google && window.google.payments)) {
-          loads.push(loadScript(method.extraScript, { 'data-cp-extra': '1' }))
-        }
-        return Promise.all(loads)
-      })
-      .then(function () {
-        if (seq !== state.renderSeq) return
-        if (typeof window.paypal === 'undefined') throw new Error('PayPal SDK failed to load')
-        inspect('paypal SDK object (' + methodKey + ')', window.paypal)
-        if (method.kind === 'buttons') return renderButtons(method, seq)
-        if (method.kind === 'cardfields') return renderCardFields(seq)
-        if (method.kind === 'applepay') return renderApplePay(seq)
-        if (method.kind === 'googlepay') return renderGooglePay(seq)
+        if (state.merchantId !== merchantId) return
+        if (state.sdkMerchantId !== merchantId) return
+        inspect('paypal SDK object (all components)', window.paypal)
+        showMethod(state.method)
       })
       .catch(function (err) {
-        if (seq !== state.renderSeq) return
+        if (state.merchantId !== merchantId) return
         showResult('✗ ' + (err.message || String(err)), 'error')
       })
   }
 
   // ── buttons：PayPal / Pay Later / Venmo / BCDC ───────────────────────
-  function renderButtons(method, seq) {
-    var container = $('payment-container')
-    container.innerHTML = '<div id="paypal-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading ' + method.label + '...</span></div>'
+  function renderButtons(method, slot) {
+    slot.innerHTML = '<div class="cp-btn-slot sdk-loading"><div class="sdk-spinner"></div><span>Loading ' + method.label + '...</span></div>'
 
     var FUNDING_KEY = { paypal: 'PAYPAL', paylater: 'PAYLATER', venmo: 'VENMO', card: 'CARD' }
     var fundingSource = window.paypal.FUNDING && window.paypal.FUNDING[FUNDING_KEY[method.funding]]
@@ -415,20 +484,25 @@
     }
     if (method.expandCardForm) opts.expandCardForm = true
 
-    var btn = window.paypal.Buttons(opts)
+    var btn
+    try {
+      btn = window.paypal.Buttons(opts)
+    } catch (e) {
+      showUnavailable(method.label + ' unavailable: ' + (e.message || String(e)), slot)
+      return
+    }
     inspect('Buttons(' + method.funding + ')', btn)
     var eligible = false
     try { eligible = btn.isEligible() } catch (e) { eligible = false }
     console.log('[CP-PROBE] ' + method.label + ' isEligible:', eligible)
-    if (seq !== state.renderSeq) return
     if (!eligible) {
-      showUnavailable(method.label + ' unavailable: not supported for this merchant or buyer environment (isEligible=false)')
+      showUnavailable(method.label + ' unavailable: not supported for this merchant or buyer environment (isEligible=false)', slot)
       return
     }
-    var slot = $('paypal-button-container')
-    slot.classList.remove('sdk-loading')
-    slot.innerHTML = ''
-    btn.render('#paypal-button-container')
+    var btnSlot = slot.querySelector('.cp-btn-slot')
+    btnSlot.classList.remove('sdk-loading')
+    btnSlot.innerHTML = ''
+    btn.render(btnSlot)
   }
 
   // ── ACDC（CardFields）────────────────────────────────────────────────
@@ -450,9 +524,8 @@
     })
   }
 
-  function renderCardFields(seq) {
-    var container = $('payment-container')
-    container.innerHTML =
+  function renderCardFields(slot) {
+    slot.innerHTML =
       '<div class="field-group">' +
         '<label class="field-label">Name on Card</label>' +
         '<input id="card-name" type="text" class="field-host" value="' + escapeAttr(window.DEMO.cardholderName || '') + '" ' +
@@ -516,9 +589,8 @@
     var eligible = false
     try { eligible = cardFields.isEligible() } catch (e) { eligible = false }
     console.log('[CP-PROBE] ACDC isEligible:', eligible)
-    if (seq !== state.renderSeq) return
     if (!eligible) {
-      showUnavailable('ACDC Card unavailable: CardFields.isEligible() returned false')
+      showUnavailable('ACDC Card unavailable: CardFields.isEligible() returned false', slot)
       return
     }
     cardFields.NumberField({ placeholder: '4032030176760800' }).render('#card-number-container')
@@ -553,48 +625,48 @@
   }
 
   // ── Apple Pay（仅 pp.cwen5.com）──────────────────────────────────────
-  function renderApplePay(seq) {
-    var container = $('payment-container')
+  function renderApplePay(slot) {
     if (location.hostname !== 'pp.cwen5.com') {
-      showUnavailable('Apple Pay is only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')')
+      showUnavailable('Apple Pay is only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')', slot)
       return
     }
     if (!window.ApplePaySession) {
-      showUnavailable('Apple Pay unavailable: this browser does not support ApplePaySession (requires Safari)')
+      showUnavailable('Apple Pay unavailable: this browser does not support ApplePaySession (requires Safari)', slot)
       return
     }
     if (!window.paypal.Applepay) {
-      showUnavailable('Apple Pay unavailable: PayPal SDK did not provide the Applepay component')
+      showUnavailable('Apple Pay unavailable: PayPal SDK did not provide the Applepay component', slot)
       return
     }
-    container.innerHTML = '<div id="applepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Apple Pay...</span></div>'
+    slot.innerHTML = '<div id="applepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Apple Pay...</span></div>'
 
     var applepay = window.paypal.Applepay()
     applepay.config().then(function (config) {
-      if (seq !== state.renderSeq) return
+      if (!slot.isConnected) return
       inspect('applepay.config()', config)
       state.applepayInstance = applepay
       state.applepayConfig = config
-      var slot = $('applepay-button-container')
-      slot.classList.remove('sdk-loading')
-      slot.innerHTML = ''
+      var el = $('applepay-button-container')
+      if (!el) return
+      el.classList.remove('sdk-loading')
+      el.innerHTML = ''
       var btn = document.createElement('apple-pay-button')
       btn.setAttribute('buttonstyle', 'black')
       btn.setAttribute('type', 'buy')
       btn.setAttribute('locale', 'en')
       btn.style.width = '100%'
       btn.style.height = '44px'
-      btn.addEventListener('click', function () { onApplePayClick(seq) })
-      slot.appendChild(btn)
+      btn.addEventListener('click', function () { onApplePayClick() })
+      el.appendChild(btn)
     }).catch(function (err) {
-      if (seq !== state.renderSeq) return
+      if (!slot.isConnected) return
       showResult('✗ Apple Pay config error: ' + (err.message || String(err)), 'error')
     })
   }
 
-  function onApplePayClick(seq) {
+  function onApplePayClick() {
     if (!validateAmount()) return
-    if (seq !== state.renderSeq || !state.applepayInstance || !state.applepayConfig) return
+    if (!state.applepayInstance || !state.applepayConfig) return
     var amount = getAmount()
     var currency = getCurrency()
     var zd = isZeroDecimal(currency)
@@ -672,57 +744,63 @@
   }
 
   // ── Google Pay ───────────────────────────────────────────────────────
-  function renderGooglePay(seq) {
-    if (typeof google === 'undefined' || !google.payments) {
-      showUnavailable('Google Pay unavailable: the Google Pay SDK is not loaded')
-      return
-    }
-    if (!window.paypal.Googlepay) {
-      showUnavailable('Google Pay unavailable: PayPal SDK did not provide the Googlepay component')
-      return
-    }
-    var container = $('payment-container')
-    container.innerHTML = '<div id="googlepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Google Pay...</span></div>'
+  function renderGooglePay(slot) {
+    slot.innerHTML = '<div id="googlepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Google Pay...</span></div>'
+    var ensureGoogle = (window.google && window.google.payments)
+      ? Promise.resolve()
+      : loadScript(GOOGLE_PAY_SCRIPT, { 'data-cp-extra': '1' })
 
-    var client = new google.payments.api.PaymentsClient({ environment: 'TEST' })
-    state.googlepayClient = client
+    ensureGoogle.then(function () {
+      if (!slot.isConnected) return
+      if (typeof google === 'undefined' || !google.payments) {
+        showUnavailable('Google Pay unavailable: the Google Pay SDK is not loaded', slot)
+        return
+      }
+      if (!window.paypal.Googlepay) {
+        showUnavailable('Google Pay unavailable: PayPal SDK did not provide the Googlepay component', slot)
+        return
+      }
+      var client = new google.payments.api.PaymentsClient({ environment: 'TEST' })
+      state.googlepayClient = client
 
-    window.paypal.Googlepay().config().then(function (config) {
-      if (seq !== state.renderSeq) return
-      inspect('googlepay.config()', config)
-      state.googlepayConfig = config
-      return client.isReadyToPay({
-        apiVersion: 2,
-        apiVersionMinor: 0,
-        allowedPaymentMethods: config.allowedPaymentMethods,
-        existingPaymentMethodRequired: true,
-      }).then(function (resp) {
-        if (seq !== state.renderSeq) return
-        console.log('[CP-PROBE] google isReadyToPay:', resp)
-        if (!resp.result) {
-          showUnavailable('Google Pay unavailable: Google Pay is not set up on this device or Google account')
-          return
-        }
-        var slot = $('googlepay-button-container')
-        slot.classList.remove('sdk-loading')
-        slot.innerHTML = ''
-        var btn = client.createButton({
-          buttonColor: 'black',
-          buttonType: 'pay',
-          buttonSizeMode: 'fill',
-          onClick: function () { onGooglePayClick(seq) },
+      return window.paypal.Googlepay().config().then(function (config) {
+        if (!slot.isConnected) return
+        inspect('googlepay.config()', config)
+        state.googlepayConfig = config
+        return client.isReadyToPay({
+          apiVersion: 2,
+          apiVersionMinor: 0,
+          allowedPaymentMethods: config.allowedPaymentMethods,
+          existingPaymentMethodRequired: true,
+        }).then(function (resp) {
+          if (!slot.isConnected) return
+          console.log('[CP-PROBE] google isReadyToPay:', resp)
+          if (!resp.result) {
+            showUnavailable('Google Pay unavailable: Google Pay is not set up on this device or Google account', slot)
+            return
+          }
+          var el = $('googlepay-button-container')
+          if (!el) return
+          el.classList.remove('sdk-loading')
+          el.innerHTML = ''
+          var btn = client.createButton({
+            buttonColor: 'black',
+            buttonType: 'pay',
+            buttonSizeMode: 'fill',
+            onClick: function () { onGooglePayClick() },
+          })
+          el.appendChild(btn)
         })
-        slot.appendChild(btn)
       })
     }).catch(function (err) {
-      if (seq !== state.renderSeq) return
+      if (!slot.isConnected) return
       showResult('✗ Google Pay config error: ' + (err.message || String(err)), 'error')
     })
   }
 
-  function onGooglePayClick(seq) {
+  function onGooglePayClick() {
     if (!validateAmount()) return
-    if (seq !== state.renderSeq || !state.googlepayConfig || !state.googlepayClient) return
+    if (!state.googlepayConfig || !state.googlepayClient) return
     var config = state.googlepayConfig
     var amount = getAmount()
     var currency = getCurrency()
@@ -806,11 +884,19 @@
       merchantSel.addEventListener('change', function () {
         if (!this.value) {
           state.merchantId = ''
+          state.sdkMerchantId = ''
+          state.sdkLoadingFor = ''
+          state.sdkPromise = null
+          clearSlots()
           setRadiosEnabled(false)
           showPlaceholder('Select a merchant first')
           return
         }
         state.merchantId = this.value
+        state.sdkMerchantId = ''
+        state.sdkLoadingFor = ''
+        state.sdkPromise = null
+        clearSlots()
         console.log('[CP-PROBE] merchant selected:', state.merchantId)
         setRadiosEnabled(true)
         renderCurrentMethod()

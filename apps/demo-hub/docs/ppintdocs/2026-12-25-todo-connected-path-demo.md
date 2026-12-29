@@ -26,7 +26,7 @@
 - [ ] Progressive 接入（先收款后接入，资金扣留；仅 Business 意图）
 - [ ] Casual 卖家（`CREATE_CONSUMER_REFERRAL`，仅 PayPal Checkout）
 - [ ] Mixed 意图
-- [ ] `partner.js` 站内注册（弹窗）作为链接跳转的替代
+- [x] `partner.js` 站内注册（弹窗）：onboarding 页 action_url 区新增「Sign up for PayPal」链接（`data-paypal-button="true"` + `target="PPFrame"` + `displayMode=minibrowser`，页面加载 partner.js）— 2026-12-29 已做
 
 ### 收款能力
 - [ ] Partner Fee（`platform_fees`；注意 Partner 账号不能有余额）
