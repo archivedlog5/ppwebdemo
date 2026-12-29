@@ -75,8 +75,8 @@ apps/demo-hub/
 │   ├── config/
 │   │   ├── products.js          # 内存 Map（启动时从 Supabase 填充）
 │   │   ├── paypal.js            # Access token helper（CN + US，8h TTL 缓存）
-│   │   ├── paypal-cp.js         # Connected Path：partner token + Auth-Assertion（待实现）
-│   │   └── connected-merchants.js  # Connected Path：商户本地 JSON 读写（待实现）
+│   │   ├── paypal-cp.js         # Connected Path：partner token + Auth-Assertion
+│   │   └── connected-merchants.js  # Connected Path：商户本地 JSON 读写
 │   ├── routes/
 │   │   ├── index.js             # GET / → 首页产品目录
 │   │   └── paypal/
@@ -87,7 +87,7 @@ apps/demo-hub/
 │   │       │   └── ...          # 其余 19 个产品路由（含 apm/fastlane/contact/shipping）
 │   │       ├── jssdk-v6/        # 20 个产品路由（createInstance 模式）
 │   │       │   └── CLAUDE.md    # v6 专属规则（V6-* 编号规则）
-│   │       └── connected-v5/    # Connected Path 3 个产品路由（待实现，见「Connected Path」节）
+│   │       └── connected-v5/    # Connected Path 3 个产品路由（见「Connected Path」节）
 │   ├── views/
 │   │   ├── partials/
 │   │   │   ├── header.ejs       # HTML head + topbar + sidebar open
@@ -97,7 +97,7 @@ apps/demo-hub/
 │   │   └── paypal/
 │   │       ├── jssdk-v5/        # 每产品独立 EJS 文件
 │   │       ├── jssdk-v6/        # 每产品独立 EJS 文件
-│   │       └── connected-v5/    # Connected Path EJS（待实现）
+│   │       └── connected-v5/    # Connected Path EJS（onboarding / checkout-cp4 / checkout-cp3 / onboarding-return / fee-table）
 │   └── public/
 │       ├── css/
 │       └── js/
@@ -177,7 +177,7 @@ GET /paypal/jssdk-v6/bcdc-ecm
 GET /paypal/jssdk-v6/vault-paypal-with-purchase
 ...（共 20 个 JSSDK v6 demo；v6 专属规则 → src/routes/paypal/jssdk-v6/CLAUDE.md）
 
-GET /paypal/connected-v5/onboarding              # Connected Path：商户接入（设计已定，代码待实现）
+GET /paypal/connected-v5/onboarding              # Connected Path：商户接入
 GET /paypal/connected-v5/checkout-cp4            # Connected Path：CP4 收款（PayPal-Auth-Assertion）
 GET /paypal/connected-v5/checkout-cp3            # Connected Path：CP3 收款（payee.merchant_id）
 GET /braintree/server-sdk/dropin-ui
@@ -211,7 +211,7 @@ POST /paypal/jssdk-v5/api/spb-ecm/capture-order
 
 ## Connected Path（connected-v5）
 
-PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP4 / CP3 两种商户标识方式。**现状：只有设计文档，代码尚未入库**；实现前先读 `docs/ppintdocs/`。
+PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP4 / CP3 两种商户标识方式。代码已实现（2026-12-29），沙盒实测待补；设计与计划见 `docs/ppintdocs/`。
 
 | product_key | 页面路由 | 说明 |
 |---|---|---|
@@ -219,7 +219,12 @@ PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP
 | `checkout-cp4` | `/paypal/connected-v5/checkout-cp4` | 商户标识在请求头 `PayPal-Auth-Assertion` |
 | `checkout-cp3` | `/paypal/connected-v5/checkout-cp3` | 商户标识在请求体 `purchase_units[0].payee.merchant_id` |
 
-API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/card-client-token`。
+API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/order/:orderID`、`checkout-cp4|checkout-cp3/card-client-token`。
+
+支持页面（非产品，无 product_key）：
+- `GET /paypal/connected-v5/onboarding/return` — Return URL 落地页：create-referral 的 `return_url` 带 `?tracking_id=`；页面按 `tracking_id` / `merchantIdInPayPal` 匹配本地记录（命中更新 merchant_id；无记录则新建 pending），随后自动刷新 merchant-integrations 状态（ready / not_ready / pending）并展示 Debug-Id
+- `GET /paypal/connected-v5/fee-table` — Fee Table base URI（HTML 说明页，占位费率 + 三个 URL 清单）
+- `/img/connected-v5-logo.png`（+ `.svg` 源文件）— Logo URL
 
 关键规则：
 

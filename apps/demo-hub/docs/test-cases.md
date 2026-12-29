@@ -440,7 +440,7 @@
 > 路由：`/paypal/connected-v5/onboarding`、`/paypal/connected-v5/checkout-cp4`、`/paypal/connected-v5/checkout-cp3` · 文档：`docs/ppintdocs/` · 单元测试：`cd apps/demo-hub && npm test`（`test/connected-path.test.js`）
 > 前提：`.env` 已填 `PAYPAL_CP_*`；Supabase 已执行 SQL 第 2 节并重启。
 
-### 单元测试（`npm test`，14 用例）
+### 单元测试（`npm test`，15 用例）
 
 | ID | 用例 | 期望 | 状态 |
 |----|------|------|------|
@@ -449,6 +449,7 @@
 | CP-UT3 | `buildConnectedOrderBody` | CP4 无 payee；CP3 有 `payee.merchant_id`；acdc / applepay / googlepay 的 `payment_source` 正确 | ✅ |
 | CP-UT4 | `connected-merchants` | 空 / 非法 JSON 返回 []；upsert 保留 created_at；update 改 status；find 正常 | ✅ |
 | CP-UT5 | onboarding 纯函数 | `extractMerchantId` 兼容响应形状；`deriveStatus` 两布尔都 true 才 ready；`buildReferralBody` 固定字段正确 | ✅ |
+| CP-UT6 | `reconcileReturnMerchant` | tracking_id 命中已有记录 → 更新 merchant_id；无记录 → 新建 pending；仅 merchantId → 按 merchant_id 匹配；未知 → null | ✅ |
 
 ### 页面与接口（本地可验证）
 
@@ -462,7 +463,9 @@
 | CP6 | 切商户重载 SDK | 选两个 ready 商户切换 | SDK URL 的 `merchant-id` 变化；当前 radio 保持；重新做 `isEligible()` 检查 | ⬜ 待浏览器实测 |
 | CP7 | checkout-cp3 页面同构 | 打开 cp3 页 | 7 个 radio + 下拉框；请求走 `/api/checkout-cp3/*` | ⬜ 待浏览器实测 |
 | CP8 | Logo URL 资源 | `GET /img/connected-v5-logo.png` | 200，`image/png`（417×134） | ✅（2026-12-29 harness）|
-| CP9 | Return URL 页 | `GET /paypal/connected-v5/onboarding/return?merchantIdInPayPal=ABC123&tracking_id=t-1` | 200；展示全部 query 参数并突出 merchant id；「去 Onboarding 页」链接带 `?tracking_id=t-1`（无参数时显示空状态） | ✅（2026-12-29 harness）|
+| CP9 | Return URL 页（无参数） | `GET /paypal/connected-v5/onboarding/return` | 200；显示空状态「没有收到 query 参数」 | ✅（2026-12-29 harness）|
+| CP9a | Return 页自动更新（tracking_id 命中） | 本地有 pending 记录 `t-1`，访问 `return?tracking_id=t-1&merchantIdInPayPal=ABC123` | 200；query 参数全展示；本地记录 `merchant_id` 更新为 `ABC123`；自动刷新（无凭据时显示刷新失败但记录保留，有凭据时刷新为 ready/not_ready）；「去 Onboarding 页」链接带 `?tracking_id=t-1` | ✅（2026-12-29 harness）|
+| CP9b | Return 页匹配 / 新建 / 未匹配 | ① `return?tracking_id=t-new&merchantIdInPayPal=M2`（无记录）② `return?merchantIdInPayPal=ABC123` ③ `return?merchantIdInPayPal=NOPE` | ① 新建 pending 记录（带 merchant_id=M2）② 按 merchant_id 命中 `t-1` ③ 显示「未匹配到本地商户」，不写本地文件 | ✅（2026-12-29 harness）|
 | CP10 | Fee Table base URI | `GET /paypal/connected-v5/fee-table` | 200；HTML 说明页：demo 占位费率表（注明非官方）+ Logo/Return/Fee Table 三个 URL 清单 | ✅（2026-12-29 harness）|
 
 ### 沙盒人工验证（需 `.env` 凭据）

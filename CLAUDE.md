@@ -300,7 +300,7 @@ ui-ux-pro-max        → 作为 UI/UX 专家设计页面（50+ 风格、161 色�
 /paypal/connected-v5/onboarding     → routes/paypal/connected-v5/onboarding.js
 /paypal/connected-v5/checkout-cp4   → routes/paypal/connected-v5/checkout-cp4.js
 /paypal/connected-v5/checkout-cp3   → routes/paypal/connected-v5/checkout-cp3.js
-# Connected Path（PPCP，设计已定、代码待实现）：专属规则见 apps/demo-hub/CLAUDE.md「Connected Path（connected-v5）」节
+# Connected Path（PPCP）：专属规则见 apps/demo-hub/CLAUDE.md「Connected Path（connected-v5）」节
 /braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
 /braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
 /braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js

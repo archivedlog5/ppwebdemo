@@ -162,3 +162,12 @@
 - Modify: `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`（按实际状态勾选）
 
 - [x] **Step 1: 更新 todos / progress / test-cases（新增 CP 用例，含下拉框分组置灰）/ debug-log（探针待确认项）/ ppintdocs todo**
+
+---
+
+## 追加（2026-12-29）：Return 页自动记录/刷新 + 配置用 URL 页面
+
+- `GET /onboarding/return`：展示 PayPal 回传 query；按 `tracking_id`（优先）或 `merchantIdInPayPal` 匹配本地记录——命中且 merchantId 不同则更新 `merchant_id`；`tracking_id` 无记录则新建 pending 记录；随后自动 `refreshMerchant` 刷新为 `ready` / `not_ready` 并展示 `PayPal-Debug-Id`；刷新失败保留本地记录并提示；完全匹配不到不写，提示回 onboarding 页。
+- `POST api/onboarding/create-referral` 的 `return_url` 改为 `/paypal/connected-v5/onboarding/return?tracking_id=<tracking_id>`。
+- 支持页面：`GET /fee-table`（Fee Table base URI，HTML 说明页，占位费率 + 三个 URL 清单）、`public/img/connected-v5-logo.png|.svg`（Logo URL）。
+- 测试：`test/connected-path.test.js` 新增 `reconcileReturnMerchant` 用例（共 15 条）。

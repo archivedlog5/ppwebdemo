@@ -13,6 +13,7 @@
 - `PayPal-Auth-Assertion` 在 capture / GET order / client_token 上的处理是否被接受（CP4 每个请求都带）
 - 各 radio 的 `isEligible()` 结果（沙盒商户是否具备 Venmo / Pay Later / Apple Pay / Google Pay 资格）
 - referral 预填字段 `email_address`、`business_entity` 的沙盒接受情况（来自页面可选表单）
+- Return 跳转参数：`return_url` 已带 `?tracking_id=` 时，PayPal 跳回是否保留该 query 并用 `&` 追加 `merchantIdInPayPal` 等参数（若 PayPal 用 `?` 追加导致参数粘连，需要调整 return_url 方案，例如改路径参数）；回传参数名以实测为准（代码同时认 `merchantIdInPayPal` / `merchantId`）
 
 **本地已验证：** 3 个页面渲染 200；`/api/onboarding/merchants` 空数组；create-order 缺参 / 非法 method 返回 400；无凭据时返回 500 及明确错误信息；`npm test` 14/14。
 

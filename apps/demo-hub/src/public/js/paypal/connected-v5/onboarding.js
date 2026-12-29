@@ -182,7 +182,7 @@
           $('referral-link-box').hidden = false
           $('referral-action-url').value = d.action_url
           $('referral-open-link').href = d.action_url
-          showResult('✓ 接入链接已生成，发给商户完成授权后点 Check status', 'success')
+          showResult('✓ 接入链接已生成；商户授权后会跳回 Return 页自动更新状态（也可稍后点 Check status）', 'success')
         } else {
           showResult('✓ 已创建，但响应里没有 action_url（见下方 raw response）', 'info')
         }

@@ -149,12 +149,72 @@ router.get("/onboarding", (req, res) => {
   });
 });
 
-// Return URL：PayPal 完成授权后把商户跳回这里（query 带 merchantId 等参数）
-router.get("/onboarding/return", (req, res) => {
-  res.render("paypal/connected-v5/onboarding-return", {
+/**
+ * Return 页匹配逻辑：按 query 里的 tracking_id / merchantId 找本地记录（必要时创建 pending 记录）
+ * - tracking_id：命中已有记录 → 若带 merchantId 且不同则更新 merchant_id；没有记录 → 创建 pending（带 merchant_id）
+ * - 只有 merchantId：按 merchant_id 找已有记录
+ * @returns {Promise<{ record: object|null, created: boolean, trackingId: string, merchantId: string }>}
+ */
+async function reconcileReturnMerchant(query) {
+  const q = query || {};
+  const trackingId = String(q.tracking_id || q.trackingId || "").trim();
+  const merchantId = String(q.merchantIdInPayPal || q.merchantId || q.merchant_id || "").trim();
+  let record = null;
+  let created = false;
+
+  if (trackingId) {
+    record = await merchants.findByTrackingId(trackingId);
+    if (!record) {
+      record = await merchants.upsertByTrackingId({
+        tracking_id: trackingId,
+        merchant_id: merchantId || null,
+        status: "pending",
+      });
+      created = true;
+    } else if (merchantId && record.merchant_id !== merchantId) {
+      record = await merchants.updateByTrackingId(trackingId, { merchant_id: merchantId });
+    }
+  } else if (merchantId) {
+    record = await merchants.findByMerchantId(merchantId);
+  }
+  return { record, created, trackingId, merchantId };
+}
+
+// Return URL：PayPal 完成授权后把商户跳回这里（query 带 merchantIdInPayPal 等参数）
+// 自动按 tracking_id / merchantId 匹配本地记录，并刷新 merchant-integrations 状态。
+router.get("/onboarding/return", async (req, res) => {
+  const query = req.query || {};
+  const view = {
     pageTitle: "Connected Path · Onboarding Return",
-    query: req.query || {},
-  });
+    query,
+    merchant: null,
+    matched: false,
+    created: false,
+    refresh: null,
+  };
+  try {
+    const r = await reconcileReturnMerchant(query);
+    view.matched = !!r.record;
+    view.created = r.created;
+    if (r.record) {
+      try {
+        const result = await refreshMerchant(r.record);
+        view.merchant = result.record || r.record;
+        view.refresh = {
+          ok: result.ok,
+          error: result.ok ? "" : result.error || "refresh failed",
+          debugIds: result.debugIds || [],
+        };
+      } catch (err) {
+        view.merchant = r.record;
+        view.refresh = { ok: false, error: err.message, debugIds: [] };
+      }
+    }
+  } catch (err) {
+    console.error("[connected-v5/onboarding] return handler error:", err.message);
+    view.refresh = { ok: false, error: err.message, debugIds: [] };
+  }
+  res.render("paypal/connected-v5/onboarding-return", view);
 });
 
 // Fee Table base URI：HTML 说明页（demo 占位费率，非 PayPal 官方费率）
@@ -172,7 +232,8 @@ router.post("/api/onboarding/create-referral", async (req, res) => {
     const trackingId = (req.body.tracking_id || "").trim();
     if (!trackingId) return res.status(400).json({ error: "tracking_id required" });
 
-    const returnUrl = `${req.protocol}://${req.get("host")}/paypal/connected-v5/onboarding`;
+    // return_url 带上 tracking_id：商户授权后跳回 Return 页，页面按 tracking_id + merchantIdInPayPal 自动更新本地记录
+    const returnUrl = `${req.protocol}://${req.get("host")}/paypal/connected-v5/onboarding/return?tracking_id=${encodeURIComponent(trackingId)}`;
     const body = buildReferralBody({ ...req.body, tracking_id: trackingId }, returnUrl);
     const r = await cpRequest("/v2/customer/partner-referrals", { method: "POST", body });
 
@@ -278,3 +339,4 @@ module.exports.buildReferralBody = buildReferralBody;
 module.exports.extractMerchantId = extractMerchantId;
 module.exports.deriveStatus = deriveStatus;
 module.exports.handleOnboardingCompleted = handleOnboardingCompleted;
+module.exports.reconcileReturnMerchant = reconcileReturnMerchant;

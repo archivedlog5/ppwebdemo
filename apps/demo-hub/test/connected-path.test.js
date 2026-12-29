@@ -223,3 +223,37 @@ test("onboarding.buildReferralBody: 固定字段 + 可选预填", () => {
   assert.equal(minimal.email_address, undefined);
   assert.equal(minimal.business_entity, undefined);
 });
+
+test("onboarding.reconcileReturnMerchant: return 页按 tracking_id / merchantId 匹配或创建本地记录", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cp-return-"));
+  process.env.CONNECTED_MERCHANTS_FILE = path.join(dir, "connected-merchants.json");
+
+  // 1) tracking_id 命中已有 pending 记录 + merchantIdInPayPal → 更新 merchant_id
+  await merchants.upsertByTrackingId({ tracking_id: "rt-1", status: "pending" });
+  const r1 = await onboarding.reconcileReturnMerchant({
+    tracking_id: "rt-1",
+    merchantIdInPayPal: "M1",
+  });
+  assert.equal(r1.created, false);
+  assert.equal(r1.record.tracking_id, "rt-1");
+  assert.equal(r1.record.merchant_id, "M1");
+  assert.equal(r1.record.status, "pending");
+
+  // 2) tracking_id 本地没有记录 → 新建 pending 记录（带 merchant_id）
+  const r2 = await onboarding.reconcileReturnMerchant({
+    tracking_id: "rt-2",
+    merchantId: "M2",
+  });
+  assert.equal(r2.created, true);
+  assert.equal(r2.record.merchant_id, "M2");
+  assert.equal(r2.record.status, "pending");
+
+  // 3) 只有 merchantId → 按 merchant_id 匹配已有记录
+  const r3 = await onboarding.reconcileReturnMerchant({ merchantIdInPayPal: "M1" });
+  assert.equal(r3.created, false);
+  assert.equal(r3.record.tracking_id, "rt-1");
+
+  // 4) 完全未知 → null
+  const r4 = await onboarding.reconcileReturnMerchant({ merchantIdInPayPal: "NOPE" });
+  assert.equal(r4.record, null);
+});

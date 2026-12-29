@@ -22,14 +22,15 @@
 页面填 tracking_id + 商户预填信息
   → POST create-referral   后端：partner token → POST /v2/customer/partner-referrals
   → 页面显示 action_url（跳转 或 partner.js 弹窗）
-  → 商户登录/注册 PayPal 并授权 → 跳回 return_url（回到 onboarding 页）
+  → 商户登录/注册 PayPal 并授权 → 跳回 return_url（/paypal/connected-v5/onboarding/return?tracking_id=<tracking_id>）
+  → Return 页：按 tracking_id / merchantIdInPayPal 匹配本地记录，自动刷新状态（见下）
   → GET status?tracking_id=   后端：GET /v1/customer/partners/{PARTNER_ID}/merchant-integrations?tracking_id=
   → 取到 merchant_id → GET .../merchant-integrations/{merchant_id}
   → payments_receivable && primary_email_confirmed → status = ready，否则 not_ready
 ```
 
 Referral 请求体要点：
-- `tracking_id`、`partner_config_override.return_url`（和可选 logo）。
+- `tracking_id`、`partner_config_override.return_url`（带 `?tracking_id=<tracking_id>`，和可选 logo）。
 - `operations[0].operation = API_INTEGRATION`，`api_integration_preference.rest_api_integration`：`integration_method = PAYPAL`，`integration_type = THIRD_PARTY`，`third_party_details.features = [PAYMENT, REFUND, PARTNER_FEE]`（第一期固定，其余 features 放 todo）。
 - `products = [PPCP]`；需要卡的商户在后续迭代再评估 `ADVANCED_VAULTING`（见 todo）。
 - `legal_consents = [{ type: SHARE_DATA_CONSENT, granted: true }]`。
@@ -38,6 +39,15 @@ Referral 请求体要点：
 Webhook：订阅 `MERCHANT.ONBOARDING.COMPLETED`，复用现有 webhook 监听（`webhook-listener`），收到后按 `tracking_id` 或 merchant_id 刷新本地状态。`webhook-display` 可直接看到事件。
 
 页面区域：①创建链接表单 ②链接结果（可复制、可 `partner.js` 打开） ③商户列表（状态、merchant_id、刷新按钮） ④最近一次 API 的 `PayPal-Debug-Id` 和原始响应折叠区。
+
+Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）：
+- 展示 PayPal 回传的 query 参数（突出 `merchantIdInPayPal` / `merchantId`）。
+- 自动记录 / 刷新：`tracking_id` 命中本地记录 → 若带 `merchantIdInPayPal` 且不同则更新 `merchant_id`；`tracking_id` 本地无记录 → 新建一条 pending 记录（带 merchant_id）；只有 `merchantIdInPayPal` 时按 `merchant_id` 找已有记录。匹配到记录后自动调用 merchant-integrations 刷新为 `ready` / `not_ready`（或维持 pending），页面展示状态 + `PayPal-Debug-Id`；刷新失败保留本地记录并显示错误，可回 onboarding 页 Check status。完全匹配不到时不写，提示回 onboarding 页查询。
+
+配置用 URL 页面（2026-12-29 追加，供 PayPal onboarding 配置表单填写）：
+- Logo URL：`/img/connected-v5-logo.png`（另存 `.svg` 源文件）。
+- Return URL：`/paypal/connected-v5/onboarding/return`。
+- Fee Table base URI：`/paypal/connected-v5/fee-table`（HTML 说明页，占位费率 + 三个 URL 清单）。
 
 ## 3. 付款页（CP4 / CP3 共用前端）
 

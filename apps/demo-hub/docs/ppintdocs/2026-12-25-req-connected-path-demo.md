@@ -34,7 +34,7 @@ Progressive 接入、Casual 卖家、Partner Fee、延迟打款、Vault（mercha
 
 ## 3. 成功标准（可验证）
 
-- [ ] 在 onboarding 页生成接入链接，商户完成授权后，页面能查到 `payments_receivable = true` 且 `primary_email_confirmed = true`，商户被标记为 `ready`。
+- [ ] 在 onboarding 页生成接入链接，商户完成授权后，页面能查到 `payments_receivable = true` 且 `primary_email_confirmed = true`，商户被标记为 `ready`（商户授权后跳回 Return 页自动刷新；也可在 onboarding 页点 Check status 或由 webhook 刷新）。
 - [ ] 本地 JSON 里保存了商户的 `tracking_id`、`merchant_id`、状态、`products`、`capabilities`。
 - [ ] CP4 付款页：选 ready 商户后，7 个 radio 逐一切换，各自渲染对应控件；至少 PayPal、BCDC、ACDC 能走通 create → capture，且 `captures[0].status === 'COMPLETED'`。
 - [ ] CP3 付款页：同一份前端 JS，仅商户标识方式不同，能走通同样的付款。

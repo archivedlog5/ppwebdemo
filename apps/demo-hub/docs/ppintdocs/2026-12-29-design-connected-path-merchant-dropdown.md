@@ -30,5 +30,5 @@
 
 - 只落在前端 `checkout.js` 的下拉渲染与选择逻辑；后端 `onboarding/merchants` 按原设计返回全部商户即可。无需新增 API，不改 JSON 结构，不改 SQL。
 - CP4 / CP3 共用该逻辑；差异仍只在后端（`PayPal-Auth-Assertion` vs `payee.merchant_id`）。
-- 现状：connected-v5 代码尚未入库（仓库当前只有文档），该 UI 并入 onboarding / 付款页的实现一起做。
+- 状态：已随 connected-v5 实现（2026-12-29，`public/js/paypal/connected-v5/checkout.js`）。
 - 原设计 §3 中「商户下拉框（仅 status=ready）」一行已被本文件取代。

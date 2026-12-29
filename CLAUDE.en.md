@@ -271,7 +271,7 @@ Each payment product must have its own Express router file. File path mirrors th
 /paypal/connected-v5/onboarding     → routes/paypal/connected-v5/onboarding.js
 /paypal/connected-v5/checkout-cp4   → routes/paypal/connected-v5/checkout-cp4.js
 /paypal/connected-v5/checkout-cp3   → routes/paypal/connected-v5/checkout-cp3.js
-# Connected Path (PPCP; design done, code pending): see the "Connected Path (connected-v5)" section of apps/demo-hub/CLAUDE.md
+# Connected Path (PPCP): see the "Connected Path (connected-v5)" section of apps/demo-hub/CLAUDE.md
 /braintree/server-sdk/dropin-ui         → routes/braintree/server-sdk/dropin-ui.js
 /braintree/server-sdk/hosted-fields     → routes/braintree/server-sdk/hosted-fields.js
 /braintree/server-sdk/<product>         → routes/braintree/server-sdk/<product>.js

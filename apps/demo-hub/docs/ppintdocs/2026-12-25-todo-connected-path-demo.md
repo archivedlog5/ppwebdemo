@@ -14,6 +14,8 @@
 - [x] 5. 路由挂载、`DESIGN.md` 登记橙色 `#FB923C`（**Supabase 登记产品的 SQL 待你执行后首页才出现卡片**）
 - [x] 6. 文档同步（progress / test-cases / debug-log / todos / CLAUDE.md 中英文）
 - [x] 6a. 商户下拉框（2026-12-29 设计：所有商户按状态分组，未就绪置灰不可选）
+- [x] 6b. 配置用 URL 页面：Logo（`/img/connected-v5-logo.png`）、Return URL（`/onboarding/return`）、Fee Table base URI（`/fee-table`，HTML 说明页）
+- [x] 6c. Return 页自动记录/刷新商户：create-referral 的 return_url 带 `?tracking_id=`；Return 页按 tracking_id / merchantIdInPayPal 匹配或新建本地记录并自动刷新状态
 - [ ] 7. **你来做：** 在 `.env` 填 `PAYPAL_CP_CLIENT_ID/SECRET/BN_CODE/PARTNER_ID`；执行 SQL 文档第 2 节并重启
 - [ ] 8. **沙盒人工验证：** onboarding → ready；CP4/CP3 各 radio；探针结论记入 `docs/debug-log.md`
 - [ ] 9. 退款用例（IWT 要求 2 成功 + 1 退款 + 1 拒付，见后续）

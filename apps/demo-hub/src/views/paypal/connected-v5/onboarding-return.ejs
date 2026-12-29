@@ -21,25 +21,68 @@
 
 <%
   var entries = Object.entries(query || {})
-  var merchantId = query.merchantIdInPayPal || query.merchantId || query.merchant_id || ''
-  var trackingId = query.tracking_id || query.trackingId || ''
-  var backHref = '/paypal/connected-v5/onboarding' + (trackingId ? '?tracking_id=' + encodeURIComponent(trackingId) : '')
+  var qMerchantId = query.merchantIdInPayPal || query.merchantId || query.merchant_id || ''
+  var qTrackingId = query.tracking_id || query.trackingId || ''
+  var m = typeof merchant !== 'undefined' ? merchant : null
+  var isMatched = typeof matched !== 'undefined' && matched
+  var wasCreated = typeof created !== 'undefined' && created
+  var rf = typeof refresh !== 'undefined' ? refresh : null
+  var linkTracking = qTrackingId || (m && m.tracking_id) || ''
+  var backHref = '/paypal/connected-v5/onboarding' + (linkTracking ? '?tracking_id=' + encodeURIComponent(linkTracking) : '')
+  var notReadyReason = m && m.primary_email_confirmed === false ? '邮箱未确认' : '暂不可收款'
 %>
 
 <div class="sandbox-page" style="max-width: 960px; margin: 0 auto; padding: 24px;">
   <div class="sandbox-header">
     <span class="provider-badge badge-paypal">PayPal · Connected Path · Return URL</span>
     <h1>商户接入返回</h1>
-    <p>商户在 PayPal 完成登录 / 授权后，PayPal 会把商户跳回这里（onboarding 表单里的 Return URL）</p>
+    <p>商户在 PayPal 完成登录 / 授权后，PayPal 会把商户跳回这里（onboarding 表单里的 Return URL）；页面按 tracking_id / merchantIdInPayPal 自动匹配本地记录并刷新状态</p>
   </div>
 
   <div class="sandbox-card" style="padding: 24px;">
-    <% if (merchantId) { %>
-      <div class="result-msg success" style="display:block">✓ 已收到商户标识 · merchant id: <strong><%= merchantId %></strong></div>
+    <% if (m) { %>
+      <% if (m.status === 'ready') { %>
+        <div class="result-msg success" style="display:block">✓ 已自动更新：商户已就绪（ready）· merchant id: <strong><%= m.merchant_id || '—' %></strong></div>
+      <% } else if (m.status === 'not_ready') { %>
+        <div class="result-msg error" style="display:block">⚠ 已自动更新：商户已授权但暂不可收款（not_ready · <%= notReadyReason %>）· merchant id: <strong><%= m.merchant_id || '—' %></strong></div>
+      <% } else { %>
+        <div class="result-msg info" style="display:block">已记录，状态 pending（等待商户授权 / 尚未查到 merchant_id）</div>
+      <% } %>
+
+      <% if (wasCreated) { %>
+        <p style="font-size:12px;color:var(--fg-muted);margin:8px 0 0">本地原本没有该 tracking_id 的记录，已新建一条 pending 记录。</p>
+      <% } %>
+
+      <div style="overflow-x: auto; margin-top: 16px">
+        <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
+          <thead>
+            <tr style="text-align:left;color:var(--fg-muted)">
+              <th style="padding:8px 6px;border-bottom:1px solid var(--border)">字段</th>
+              <th style="padding:8px 6px;border-bottom:1px solid var(--border)">值</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="padding:8px 6px;border-bottom:1px solid var(--border)">tracking_id</td><td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= m.tracking_id || '—' %></td></tr>
+            <tr><td style="padding:8px 6px;border-bottom:1px solid var(--border)">merchant_id</td><td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= m.merchant_id || '—' %></td></tr>
+            <tr><td style="padding:8px 6px;border-bottom:1px solid var(--border)">status</td><td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= m.status %></td></tr>
+            <tr><td style="padding:8px 6px;border-bottom:1px solid var(--border)">payments_receivable</td><td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= String(m.payments_receivable) %></td></tr>
+            <tr><td style="padding:8px 6px;border-bottom:1px solid var(--border)">primary_email_confirmed</td><td style="padding:8px 6px;border-bottom:1px solid var(--border)"><%= String(m.primary_email_confirmed) %></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <% if (rf && rf.debugIds && rf.debugIds.length > 0) { %>
+        <div class="webhook-id" style="margin-top:10px">PayPal-Debug-Id: <%= rf.debugIds.join(', ') %></div>
+      <% } %>
+      <% if (rf && !rf.ok) { %>
+        <div class="result-msg error" style="display:block;margin-top:10px">✗ 自动刷新 merchant-integrations 失败：<%= rf.error %>（本地记录已保留，可回 onboarding 页重试 Check status）</div>
+      <% } %>
+    <% } else if (isMatched === false && entries.length > 0) { %>
+      <div class="result-msg info" style="display:block">未匹配到本地商户（query 里没有可用的 tracking_id / merchantId）——未自动更新。可回 onboarding 页用 tracking_id 点 Check status。</div>
     <% } %>
 
     <% if (entries.length > 0) { %>
-      <div class="field-label" style="margin-bottom: 10px">PayPal 回传的 query 参数</div>
+      <div class="field-label" style="margin: 20px 0 10px">PayPal 回传的 query 参数</div>
       <div style="overflow-x: auto">
         <table style="width:100%;border-collapse:collapse;font-family:var(--font-mono);font-size:12px">
           <thead>
@@ -67,8 +110,8 @@
 
     <div style="margin-top: 20px; display:flex; gap:10px; flex-wrap:wrap; align-items:center">
       <a href="<%= backHref %>" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 18px;text-decoration:none;display:inline-flex;align-items:center">去 Onboarding 页</a>
-      <% if (trackingId) { %>
-        <span style="font-size:12px;color:var(--fg-muted)">已带上 tracking_id=<%= trackingId %>，在 onboarding 页点 Check status 刷新状态</span>
+      <% if (linkTracking) { %>
+        <span style="font-size:12px;color:var(--fg-muted)">已带上 tracking_id=<%= linkTracking %>，在 onboarding 页点 Check status 可手动刷新</span>
       <% } else { %>
         <span style="font-size:12px;color:var(--fg-muted)">在 onboarding 页用 tracking_id 点 Check status 刷新商户状态</span>
       <% } %>

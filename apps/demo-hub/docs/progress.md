@@ -2,6 +2,32 @@
 
 ---
 
+## 2026-12-29 — Connected Path：Return 页自动记录 / 刷新商户
+
+商户授权后跳回 Return 页即自动落本地记录并刷新状态，不再依赖回 onboarding 页手动 Check status。
+
+- **create-referral**：`partner_config_override.return_url` 改为 `…/paypal/connected-v5/onboarding/return?tracking_id=<tracking_id>`
+- **Return 页**（`GET /onboarding/return`，`onboarding.js` + `views/…/onboarding-return.ejs`）：
+  - `reconcileReturnMerchant(query)`：`tracking_id` 命中本地记录 → 若带 `merchantIdInPayPal` 且不同则更新 `merchant_id`；`tracking_id` 本地无记录 → 新建 pending 记录（带 merchant_id）；只有 `merchantIdInPayPal` 时按 `merchant_id` 找已有记录；完全匹配不到不写，页面提示回 onboarding 页
+  - 匹配到记录后自动 `refreshMerchant` 刷新（`ready` / `not_ready` / 仍 `pending`），页面展示状态表 + `PayPal-Debug-Id`；刷新失败保留本地记录并显示错误
+  - 无参数访问仍显示空状态；query 参数表保留
+- **测试**：`test/connected-path.test.js` 新增 `reconcileReturnMerchant` 用例（15/15 通过）；harness 验证 return 带参（命中/新建/仅 merchantId/未匹配/无参）5 种路径
+- **文档同步**：design / req / plan v2 追加 / ppintdocs todo / todos / test-cases / debug-log / `apps/demo-hub/CLAUDE.md` Connected Path 节
+
+**改动文件：**
+- `apps/demo-hub/src/routes/paypal/connected-v5/onboarding.js`
+- `apps/demo-hub/src/views/paypal/connected-v5/onboarding-return.ejs`
+- `apps/demo-hub/src/public/js/paypal/connected-v5/onboarding.js`
+- `apps/demo-hub/test/connected-path.test.js`
+- `apps/demo-hub/CLAUDE.md`
+- `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`、`docs/debug-log.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-req-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
+- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+
+---
+
 ## 2026-12-29 — Connected Path 配置用 URL 页面（Logo / Return / Fee Table）
 
 为 PayPal onboarding 配置表单（Onboarding Flow / Intent / Logo URL / Return URL / Fee Table base URI）补齐三个 URL 背后的页面/资源：
