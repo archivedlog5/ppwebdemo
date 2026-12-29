@@ -322,6 +322,8 @@ demo-hub 与 admin-console 通过 Supabase `demohub.products` 表交互：
 
 **配置变更后需重启 demo-hub 生效。**
 
+**Supabase keep-alive：** `config/supabase-keepalive.js` 每天一次对 `demohub.products` 做一次 `select product_key limit 1`（默认 24h；`SUPABASE_KEEPALIVE_INTERVAL_MS` 可调，最小 60s），`src/app.js` 加载时启动（standalone / gateway 都生效），防止免费版 Supabase 项目因长时间无访问被暂停。
+
 ## 页面设计原则
 
 - **极简沙盒风格**：只有支付 widget + 测试金额，无电商 UI 元素

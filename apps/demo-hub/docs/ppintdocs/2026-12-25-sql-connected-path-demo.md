@@ -46,9 +46,9 @@ GRANT ALL ON demohub.connected_merchants TO service_role;
 INSERT INTO demohub.products
   (provider, sdk_version, product_key, display_name, description, enabled, sort_order)
 VALUES
-  ('paypal', 'connected-v5', 'onboarding',   'Connected Path · 商户接入', 'Partner Referrals 生成接入链接，查询商户状态，保存已接入商户', true, 1),
-  ('paypal', 'connected-v5', 'checkout-cp4', 'Connected Path · CP4 收款', 'PayPal-Auth-Assertion 标识商户；单页 radio 切换 7 种支付方式',   true, 2),
-  ('paypal', 'connected-v5', 'checkout-cp3', 'Connected Path · CP3 收款', 'payee.merchant_id 标识商户；单页 radio 切换 7 种支付方式',          true, 3)
+  ('paypal', 'connected-v5', 'onboarding',   'Connected Path · Merchant Onboarding', 'Generate the Partner Referrals sign-up link, check merchant status, save onboarded merchants', true, 1),
+  ('paypal', 'connected-v5', 'checkout-cp4', 'Connected Path · CP4 Checkout', 'Merchant identified by the PayPal-Auth-Assertion header; 7 payment methods on one page', true, 2),
+  ('paypal', 'connected-v5', 'checkout-cp3', 'Connected Path · CP3 Checkout', 'Merchant identified by payee.merchant_id; 7 payment methods on one page', true, 3)
 ON CONFLICT (provider, sdk_version, product_key) DO NOTHING;
 ```
 

@@ -131,6 +131,9 @@ app.use(btSdk, require('./routes/braintree/server-sdk/websdk-jsv5-paypal-vault-r
 
 app.use((req, res) => res.status(404).send("Route not found"));
 
+// ── Supabase keep-alive：定期轻量 select，防止免费项目因长时间无访问被暂停 ──
+require("./config/supabase-keepalive").startKeepAlive();
+
 // ── 导出供 gateway 复用 ──────────────────────────────────────────────
 module.exports = { app, loadProductConfig };
 

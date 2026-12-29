@@ -2,6 +2,22 @@
 
 ---
 
+## 2026-12-29 — Supabase keep-alive（防止免费项目长时间无访问被暂停）
+
+- 新增 `src/config/supabase-keepalive.js`：`startKeepAlive()` 每天一次对 `demohub.products` 做一次 `select product_key limit 1`（`pingOnce()`，默认 24h）；间隔可用 `SUPABASE_KEEPALIVE_INTERVAL_MS` 覆盖（最小 60s）；`setInterval(...).unref()` 不阻塞进程退出；缺 `SUPABASE_URL` / `SUPABASE_SERVICE_KEY` 时跳过
+- `src/app.js` 加载时调用 `startKeepAlive()`（standalone `node src/app.js` 与 gateway `node server.js` 都生效）
+- `.env.example` 增加可选 `SUPABASE_KEEPALIVE_INTERVAL_MS`；`apps/demo-hub/CLAUDE.md` Supabase 产品配置节补充说明
+- **验证**：本地实跑 `pingOnce()` → `ping ok (2621ms)` / `{ ok: true }`；`npm test` 15/15
+
+**改动文件：**
+- `apps/demo-hub/src/config/supabase-keepalive.js`（新建）
+- `apps/demo-hub/src/app.js`
+- `apps/demo-hub/.env.example`
+- `apps/demo-hub/CLAUDE.md`
+- `apps/demo-hub/docs/progress.md`（本条目）
+
+---
+
 ## 2026-12-29 — Connected Path：Return 页自动记录 / 刷新商户
 
 商户授权后跳回 Return 页即自动落本地记录并刷新状态，不再依赖回 onboarding 页手动 Check status。
