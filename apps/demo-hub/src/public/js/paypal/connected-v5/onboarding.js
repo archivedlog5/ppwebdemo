@@ -9,7 +9,7 @@
 
   var STATUS_LABEL = {
     ready:     'ready',
-    pending:   'pending（等待商户授权）',
+    pending:   'pending (awaiting merchant authorization)',
     not_ready: 'not_ready',
   }
 
@@ -54,15 +54,15 @@
 
   // ── 商户列表 ─────────────────────────────────────────────────────────
   function notReadyReason(m) {
-    if (m.primary_email_confirmed === false) return '邮箱未确认'
-    if (m.payments_receivable === false) return '暂不可收款'
-    return '未就绪'
+    if (m.primary_email_confirmed === false) return 'email unconfirmed'
+    if (m.payments_receivable === false) return 'not receivable yet'
+    return 'not ready'
   }
 
   function statusText(m) {
     if (m.status === 'ready') return 'ready'
-    if (m.status === 'pending') return 'pending（等待商户授权）'
-    if (m.status === 'not_ready') return 'not_ready（' + notReadyReason(m) + '）'
+    if (m.status === 'pending') return 'pending (awaiting merchant authorization)'
+    if (m.status === 'not_ready') return 'not_ready (' + notReadyReason(m) + ')'
     return String(m.status || 'unknown')
   }
 
@@ -115,7 +115,7 @@
         return d.merchants || []
       })
       .catch(function (err) {
-        showResult('✗ 加载商户列表失败：' + (err.message || String(err)), 'error')
+        showResult('✗ Failed to load merchants: ' + (err.message || String(err)), 'error')
       })
   }
 
@@ -141,7 +141,7 @@
         return loadMerchants()
       })
       .catch(function (err) {
-        showResult('✗ 查询状态失败：' + (err.message || String(err)), 'error')
+        showResult('✗ Status check failed: ' + (err.message || String(err)), 'error')
       })
   }
 
@@ -149,7 +149,7 @@
   function createReferral() {
     var trackingId = ($('referral-tracking-id').value || '').trim()
     if (!trackingId) {
-      showResult('✗ 请填写 tracking_id', 'error')
+      showResult('✗ tracking_id is required', 'error')
       return
     }
     var body = {
@@ -182,15 +182,15 @@
           $('referral-link-box').hidden = false
           $('referral-action-url').value = d.action_url
           $('referral-open-link').href = d.action_url
-          showResult('✓ 接入链接已生成；商户授权后会跳回 Return 页自动更新状态（也可稍后点 Check status）', 'success')
+          showResult('✓ Referral link created. After the merchant authorizes, PayPal redirects to the Return page which auto-updates the status (or click Check status later)', 'success')
         } else {
-          showResult('✓ 已创建，但响应里没有 action_url（见下方 raw response）', 'info')
+          showResult('✓ Created, but the response has no action_url (see raw response below)', 'info')
         }
         loadMerchants()
       })
       .catch(function (err) {
         btn.disabled = false
-        showResult('✗ 创建失败：' + (err.message || String(err)), 'error')
+        showResult('✗ Create failed: ' + (err.message || String(err)), 'error')
       })
   }
 

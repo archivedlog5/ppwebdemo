@@ -21,7 +21,7 @@
     paylater:  { label: 'Pay Later',  kind: 'buttons',    funding: 'paylater', components: 'buttons',    enableFunding: 'paylater,venmo' },
     venmo:     { label: 'Venmo',      kind: 'buttons',    funding: 'venmo',    components: 'buttons',    enableFunding: 'paylater,venmo' },
     bcdc:      { label: 'BCDC',       kind: 'buttons',    funding: 'card',     components: 'buttons',    enableFunding: 'paylater,venmo', expandCardForm: true },
-    acdc:      { label: 'ACDC 卡',    kind: 'cardfields', components: 'card-fields' },
+    acdc:      { label: 'ACDC Card',    kind: 'cardfields', components: 'card-fields' },
     applepay:  { label: 'Apple Pay',  kind: 'applepay',   components: 'applepay' },
     googlepay: { label: 'Google Pay', kind: 'googlepay',  components: 'googlepay', extraScript: 'https://pay.google.com/gp/p/js/pay.js' },
   }
@@ -154,23 +154,23 @@
     container.innerHTML = ''
     var p = document.createElement('p')
     p.style.cssText = 'color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0'
-    p.textContent = '该商户不可用：' + reason
+    p.textContent = 'Unavailable for this merchant: ' + reason
     container.appendChild(p)
     console.warn('[CP-PROBE] unavailable:', reason)
   }
 
   // ── 商户下拉框（2026-12-29 设计）─────────────────────────────────────
   function notReadyReason(m) {
-    if (m.primary_email_confirmed === false) return '邮箱未确认'
-    if (m.payments_receivable === false) return '暂不可收款'
-    return '未就绪'
+    if (m.primary_email_confirmed === false) return 'email unconfirmed'
+    if (m.payments_receivable === false) return 'not receivable yet'
+    return 'not ready'
   }
 
   function optionLabel(m) {
     var base = (m.tracking_id || m.merchant_id || 'unknown') + ' · '
     if (m.status === 'ready') return base + 'ready'
-    if (m.status === 'pending') return base + 'pending（等待商户授权）'
-    if (m.status === 'not_ready') return base + 'not_ready（' + notReadyReason(m) + '）'
+    if (m.status === 'pending') return base + 'pending (awaiting merchant authorization)'
+    if (m.status === 'not_ready') return base + 'not_ready (' + notReadyReason(m) + ')'
     return base + String(m.status || 'unknown')
   }
 
@@ -190,7 +190,7 @@
 
     var placeholder = document.createElement('option')
     placeholder.value = ''
-    placeholder.textContent = '请选择商户'
+    placeholder.textContent = 'Select a merchant'
     sel.appendChild(placeholder)
 
     var ready = []
@@ -204,7 +204,7 @@
 
     if (ready.length > 0) {
       var g1 = document.createElement('optgroup')
-      g1.label = '可收款'
+      g1.label = 'Ready'
       ready.forEach(function (m) {
         var opt = document.createElement('option')
         opt.value = m.merchant_id
@@ -216,7 +216,7 @@
     }
     if (notReady.length > 0) {
       var g2 = document.createElement('optgroup')
-      g2.label = '未就绪'
+      g2.label = 'Not ready'
       notReady.forEach(function (m) {
         var opt = document.createElement('option')
         opt.value = ''
@@ -231,20 +231,20 @@
     if (hint) {
       hint.innerHTML = ''
       if (merchants.length === 0) {
-        hint.appendChild(document.createTextNode('暂无商户，请先到 '))
+        hint.appendChild(document.createTextNode('No merchants yet — go to the '))
         var a = document.createElement('a')
         a.href = '/paypal/connected-v5/onboarding'
-        a.textContent = 'onboarding 页'
+        a.textContent = 'onboarding page'
         a.style.textDecoration = 'underline'
         hint.appendChild(a)
-        hint.appendChild(document.createTextNode(' 完成接入'))
+        hint.appendChild(document.createTextNode(' to onboard one first'))
       }
     }
 
     sel.value = ''
     state.merchantId = ''
     setRadiosEnabled(false)
-    showPlaceholder('请先选择商户')
+    showPlaceholder('Select a merchant first')
   }
 
   function loadMerchants() {
@@ -258,7 +258,7 @@
       })
       .catch(function (err) {
         var hint = $('merchant-hint')
-        if (hint) hint.textContent = '加载商户列表失败：' + (err.message || String(err))
+        if (hint) hint.textContent = 'Failed to load merchants: ' + (err.message || String(err))
       })
   }
 
@@ -422,7 +422,7 @@
     console.log('[CP-PROBE] ' + method.label + ' isEligible:', eligible)
     if (seq !== state.renderSeq) return
     if (!eligible) {
-      showUnavailable(method.label + ' 不可用：该商户或当前买家环境不支持（isEligible=false）')
+      showUnavailable(method.label + ' unavailable: not supported for this merchant or buyer environment (isEligible=false)')
       return
     }
     var slot = $('paypal-button-container')
@@ -518,7 +518,7 @@
     console.log('[CP-PROBE] ACDC isEligible:', eligible)
     if (seq !== state.renderSeq) return
     if (!eligible) {
-      showUnavailable('ACDC 卡支付不可用：CardFields.isEligible() 返回 false')
+      showUnavailable('ACDC Card unavailable: CardFields.isEligible() returned false')
       return
     }
     cardFields.NumberField({ placeholder: '4032030176760800' }).render('#card-number-container')
@@ -556,15 +556,15 @@
   function renderApplePay(seq) {
     var container = $('payment-container')
     if (location.hostname !== 'pp.cwen5.com') {
-      showUnavailable('Apple Pay 仅支持在 pp.cwen5.com 域名下使用（当前域名：' + location.hostname + '）')
+      showUnavailable('Apple Pay is only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')')
       return
     }
     if (!window.ApplePaySession) {
-      showUnavailable('Apple Pay 不可用：当前浏览器不支持 ApplePaySession（需 Safari）')
+      showUnavailable('Apple Pay unavailable: this browser does not support ApplePaySession (requires Safari)')
       return
     }
     if (!window.paypal.Applepay) {
-      showUnavailable('Apple Pay 不可用：PayPal SDK 未提供 Applepay 组件')
+      showUnavailable('Apple Pay unavailable: PayPal SDK did not provide the Applepay component')
       return
     }
     container.innerHTML = '<div id="applepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Apple Pay...</span></div>'
@@ -674,11 +674,11 @@
   // ── Google Pay ───────────────────────────────────────────────────────
   function renderGooglePay(seq) {
     if (typeof google === 'undefined' || !google.payments) {
-      showUnavailable('Google Pay 不可用：Google Pay SDK 未加载')
+      showUnavailable('Google Pay unavailable: the Google Pay SDK is not loaded')
       return
     }
     if (!window.paypal.Googlepay) {
-      showUnavailable('Google Pay 不可用：PayPal SDK 未提供 Googlepay 组件')
+      showUnavailable('Google Pay unavailable: PayPal SDK did not provide the Googlepay component')
       return
     }
     var container = $('payment-container')
@@ -700,7 +700,7 @@
         if (seq !== state.renderSeq) return
         console.log('[CP-PROBE] google isReadyToPay:', resp)
         if (!resp.result) {
-          showUnavailable('Google Pay 不可用：当前设备或 Google 账号未配置 Google Pay')
+          showUnavailable('Google Pay unavailable: Google Pay is not set up on this device or Google account')
           return
         }
         var slot = $('googlepay-button-container')
@@ -807,7 +807,7 @@
         if (!this.value) {
           state.merchantId = ''
           setRadiosEnabled(false)
-          showPlaceholder('请先选择商户')
+          showPlaceholder('Select a merchant first')
           return
         }
         state.merchantId = this.value

@@ -7,7 +7,7 @@
   <div class="sandbox-header">
     <span class="provider-badge badge-paypal">PayPal · Connected Path · CP3</span>
     <h1><%= title %></h1>
-    <p>商户标识：请求体 <code>purchase_units[0].payee.merchant_id</code> · 单页 radio 切换 7 种支付方式</p>
+    <p>Merchant identified by <code>purchase_units[0].payee.merchant_id</code> in the request body · switch between 7 payment methods with radios on one page</p>
   </div>
 
   <div class="sandbox-card sandbox-card--wide">
@@ -15,7 +15,7 @@
       <div class="currency-group">
         <label class="field-label" for="merchant-select">Merchant</label>
         <select id="merchant-select" class="currency-select" aria-label="Select merchant" style="min-width:280px">
-          <option value="">请选择商户</option>
+          <option value="">Select a merchant</option>
         </select>
       </div>
       <div class="currency-group">
@@ -54,7 +54,7 @@
         <input type="radio" name="payment-method" id="pm-bcdc" value="bcdc" disabled> BCDC
       </label>
       <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
-        <input type="radio" name="payment-method" id="pm-acdc" value="acdc" disabled> ACDC 卡
+        <input type="radio" name="payment-method" id="pm-acdc" value="acdc" disabled> ACDC Card
       </label>
       <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
         <input type="radio" name="payment-method" id="pm-applepay" value="applepay" disabled> Apple Pay
@@ -65,7 +65,7 @@
     </div>
 
     <div id="payment-container">
-      <p style="color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0">请先选择商户</p>
+      <p style="color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0">Select a merchant first</p>
     </div>
 
     <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
