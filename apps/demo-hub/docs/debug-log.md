@@ -533,3 +533,7 @@ Both `streetAddress` and `addressLine1` were tried — both rejected. The one-ti
 **TODO:** Confirm correct `billingAddress` field names for the save payment session when PayPal publishes explicit schema docs for `createCardFieldsSavePaymentSession`.
 
 **File:** `src/public/js/paypal/jssdk-v6/vault-acdc-setup-only.js`
+
+## 2026-12-30 — Connected-v5 商户域名自动切换
+
+原先仅更新 Open checkout 链接，没有执行浏览器跨域导航。现已在商户选择事件中先比较当前 host 与映射 host，跨域时导航并在目标页面恢复商户和支付方式后查询域名。当前 host 与映射一致时，仅查询域名。

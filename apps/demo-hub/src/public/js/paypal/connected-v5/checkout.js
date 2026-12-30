@@ -299,8 +299,17 @@
     state.merchantId = ''
     setRadiosEnabled(false)
     showPlaceholder('Select a merchant first')
-    var requestedId = new URL(window.location.href).searchParams.get('merchantId')
+    var params = new URL(window.location.href).searchParams
+    var requestedId = params.get('merchantId')
     if (ready.some(function (m) { return m.merchant_id === requestedId && m.apple_pay_domain === location.hostname })) {
+      var method = params.get('method')
+      if (Object.prototype.hasOwnProperty.call(PAYMENT_METHODS, method)) {
+        var radio = document.querySelector('input[name="payment-method"][value="' + method + '"]')
+        if (radio) {
+          radio.checked = true
+          state.method = method
+        }
+      }
       sel.value = requestedId
       sel.dispatchEvent(new Event('change'))
     }
@@ -322,6 +331,15 @@
   }
 
   // ── Apple Pay domain registration probe (CP3 / CP4 share the API) ──
+  function merchantCheckoutUrl() {
+    var url = new URL('https://' + state.applePayDomain + '/paypal/connected-v5/checkout-' + window.DEMO.mode)
+    url.searchParams.set('merchantId', state.merchantId)
+    url.searchParams.set('currency', getCurrency())
+    url.searchParams.set('amount', getAmount())
+    url.searchParams.set('method', state.method)
+    return url.toString()
+  }
+
   function updateApplePayDomain() {
     var panel = $('applepay-domain-panel')
     if (!panel) return
@@ -331,14 +349,20 @@
     $('applepay-domain-status').textContent = ''
     $('applepay-domain-details').hidden = true
     $('applepay-domain-response').textContent = ''
-    if (!state.applePayDomain) return
+    if (!state.applePayDomain) return false
     $('applepay-domain-name').textContent = state.applePayDomain
-    var url = new URL('https://' + state.applePayDomain + '/paypal/connected-v5/checkout-' + window.DEMO.mode)
-    url.searchParams.set('merchantId', state.merchantId)
-    url.searchParams.set('currency', getCurrency())
-    url.searchParams.set('amount', getAmount())
-    $('applepay-domain-checkout').href = url.toString()
+    var url = merchantCheckoutUrl()
+    $('applepay-domain-checkout').href = url
+    var host = location.hostname
+    if (host !== state.applePayDomain && (host === 'pp.cwen5.com' || host === 'cpmerchant1.cwen5.com' || host === 'cpmerchant2.cwen5.com')) {
+      setRadiosEnabled(false)
+      showPlaceholder('Opening ' + state.applePayDomain + '...')
+      window.location.assign(url)
+      return true
+    }
+    if (host === state.applePayDomain && location.protocol === 'https:') window.history.replaceState(null, '', url)
     inspectApplePayDomain(false)
+    return false
   }
 
   async function inspectApplePayDomain(register) {
@@ -1096,11 +1120,11 @@
           return
         }
         state.merchantId = this.value
-        updateApplePayDomain()
         state.sdkMerchantId = ''
         state.sdkLoadingFor = ''
         state.sdkPromise = null
         clearSlots()
+        if (updateApplePayDomain()) return
         console.log('[CP-PROBE] merchant selected:', state.merchantId)
         setRadiosEnabled(true)
         renderCurrentMethod()

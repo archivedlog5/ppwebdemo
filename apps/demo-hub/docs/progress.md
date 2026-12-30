@@ -1534,3 +1534,7 @@ instance.on("paymentOptionSelected", function (event) {
 - 动态金额 + 币种选择器（30 种货币，零小数位格式化）
 - `constants.js` 统一常量管理
 - EJS/JS 分离重构（`window.DEMO` 模式）
+
+## 2026-12-30 — Connected-v5 商户域名自动切换
+
+选择 ready 商户时，从 `pp.cwen5.com` 或另一测试域名直接导航到所选商户的映射 Host，保留 CP3/CP4、商户、币种、金额、支付方式；到达后自动选中并检查域名注册。同 Host 切换商户无需跨域跳转，Open checkout 链接仍可使用。 新增 5 项前端模拟回归，项目测试 52/52。

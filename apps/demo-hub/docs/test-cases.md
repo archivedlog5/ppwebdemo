@@ -507,3 +507,11 @@
 | CP-AP-DNS | 两新域名的 DNS、TLS、origin | 验证文件 HTTP 200、无重定向 |
 | CP-AP-API | Merchant 1/2 分别注册查询 | POST 201、GET 200 且各自包含映射的域名 |
 | CP-AP-Checkout | 各域名对应商户付款 | Merchant Validation 与 Apple Pay payment sheet 正常 |
+
+### Merchant 域名自动切换回归
+
+- [x] CP3/CP4 从 pp 或另一商户域名切换时保留商户、页面、币种、金额和支付方式（3 项）。
+- [x] 同 Host 不重载页面并继续查询 API（1 项）。
+- [x] 目标页恢复选中 Merchant 及支付方式（1 项）。
+
+项目测试 52/52；真实 DNS 及线上页面导航待部署验证。

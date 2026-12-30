@@ -39,4 +39,4 @@
 
 ## Apple Pay domain probe（2026-12-30）
 
-选择商户后自动查询测试域名，首个 tracking ID 对应 `cpmerchant1.cwen5.com`，后续测试商户对应 `cpmerchant2.cwen5.com`。CP3/CP4 共用 Check Domain / Register Domain，Open checkout 进入对应域名。
+选择商户后自动查询测试域名，首个 tracking ID 对应 `cpmerchant1.cwen5.com`，后续测试商户对应 `cpmerchant2.cwen5.com`。CP3/CP4 共用 Check Domain / Register Domain，选择商户自动进入对应域名，保留付款页和金额、币种、支付方式；目标页面自动选中商户并查询注册状态。Open checkout 仍可使用。

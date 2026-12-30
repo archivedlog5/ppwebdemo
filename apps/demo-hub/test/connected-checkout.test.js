@@ -45,10 +45,72 @@ function harness(paypal = {}) {
     console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
   };
   context.window = context;
-  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, PAYMENT_METHODS }\n})()'), context);
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderMerchantSelect, updateApplePayDomain, PAYMENT_METHODS }\n})()'), context);
   return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function domainHarness(host, mode, target, merchantId) {
+  const h = harness();
+  const ids = {};
+  for (const id of ['applepay-domain-panel', 'applepay-domain-status', 'applepay-domain-details', 'applepay-domain-response', 'applepay-domain-name', 'applepay-domain-checkout', 'applepay-domain-check', 'applepay-domain-register', 'merchant-select']) ids[id] = element('div');
+  ids['merchant-select'].selectedOptions = [{ getAttribute: () => target }];
+  const getElement = h.context.document.getElementById;
+  h.context.document.getElementById = id => ids[id] || getElement(id);
+  h.context.URL = URL;
+  h.context.Event = Event;
+  h.context.DEMO.mode = mode;
+  h.context.DEMO.currency = 'EUR';
+  h.context.DEMO.defaultAmount = '42.50';
+  h.context.DEMO.urls = { applePayDomains: '/domain-api' };
+  const navigations = [], requests = [], history = [];
+  h.context.location = { hostname: host, protocol: 'https:', href: `https://${host}/paypal/connected-v5/checkout-${mode}`, assign: url => navigations.push(url) };
+  h.context.history = { replaceState: (_, __, url) => history.push(url) };
+  h.context.fetch = async url => { requests.push(url); return { ok: true, json: async () => ({ registered: true, apiStatus: 200 }) }; };
+  h.state.merchantId = merchantId;
+  h.state.method = 'applepay';
+  return { ...h, ids, navigations, requests, history };
+}
+for (const [mode, from, target, merchantId] of [
+  ['cp3', 'pp.cwen5.com', 'cpmerchant1.cwen5.com', 'A'],
+  ['cp4', 'cpmerchant1.cwen5.com', 'cpmerchant2.cwen5.com', 'B'],
+  ['cp3', 'cpmerchant2.cwen5.com', 'cpmerchant1.cwen5.com', 'A'],
+]) {
+  test(`${mode} merchant selection navigates from ${from} to ${target} before querying`, () => {
+    const h = domainHarness(from, mode, target, merchantId);
+    assert.equal(h.updateApplePayDomain(), true);
+    assert.equal(h.navigations.length, 1);
+    const url = new URL(h.navigations[0]);
+    assert.equal(url.hostname, target);
+    assert.equal(url.pathname, `/paypal/connected-v5/checkout-${mode}`);
+    assert.equal(url.searchParams.get('merchantId'), merchantId);
+    assert.equal(url.searchParams.get('currency'), 'EUR');
+    assert.equal(url.searchParams.get('amount'), '42.50');
+    assert.equal(url.searchParams.get('method'), 'applepay');
+    assert.equal(h.requests.length, 0);
+  });
+}
+test('merchant selection already on its mapped host checks domain without redirect', async () => {
+  const h = domainHarness('cpmerchant2.cwen5.com', 'cp4', 'cpmerchant2.cwen5.com', 'B');
+  assert.equal(h.updateApplePayDomain(), false);
+  await tick();
+  assert.equal(h.navigations.length, 0);
+  assert.deepEqual(h.requests, ['/domain-api?merchantId=B']);
+  assert.match(h.ids['applepay-domain-status'].textContent, /Registered/);
+});
+test('destination restores merchant and selected payment method from navigation URL', () => {
+  const h = domainHarness('cpmerchant2.cwen5.com', 'cp3', 'cpmerchant2.cwen5.com', 'B');
+  h.context.location.href += '?merchantId=B&method=googlepay';
+  const radio = element('input');
+  h.context.document.querySelector = selector => selector.includes('googlepay') ? radio : null;
+  let changed = false;
+  h.ids['merchant-select'].dispatchEvent = event => { changed = event.type === 'change'; };
+  h.renderMerchantSelect([{ merchant_id: 'B', tracking_id: 'second', status: 'ready', apple_pay_domain: 'cpmerchant2.cwen5.com' }]);
+  assert.equal(h.ids['merchant-select'].value, 'B');
+  assert.equal(h.state.method, 'googlepay');
+  assert.equal(radio.checked, true);
+  assert.equal(changed, true);
+});
 
 for (const failure of ['network', 'missing namespace']) {
   test(`shared PayPal SDK recovers from ${failure}`, async () => {
