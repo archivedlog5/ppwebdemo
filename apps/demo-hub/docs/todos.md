@@ -1,12 +1,12 @@
 # demo-hub — Todos
 
-最后更新：2026-12-29（PayPal Connected Path connected-v5 首次实现）
+最后更新：2026-12-30（Connected-v5 付款资格、SDK 重试及 CardFields 校验）
 
 ---
 
 ## PayPal Connected Path（connected-v5）（2026-12-29）
 
-> 文档：`docs/ppintdocs/`（需求 / 设计 / 计划 v2 / SQL / todo）· 测试：`apps/demo-hub/test/connected-path.test.js`（`npm test`）
+> 文档：`docs/ppintdocs/`（需求 / 设计 / 计划 v2 / SQL / todo）· 测试：`apps/demo-hub/test/connected-path.test.js`、`apps/demo-hub/test/connected-checkout.test.js`（`npm test`）
 
 - [x] **CP-1** — 共享模块 `config/paypal-cp.js`、`config/connected-merchants.js` + 单测；`.env.example` / `.env` 加 `PAYPAL_CP_*`；`.gitignore` 忽略 `data/connected-merchants.json`
 - [x] **CP-2** — Onboarding 产品（路由 + EJS + 前端 JS + webhook `MERCHANT.ONBOARDING.COMPLETED` 刷新）
@@ -17,6 +17,9 @@
 - [x] **CP-10** — Onboarding 页 `partner.js` mini-browser 站内注册链接（`data-paypal-button="true"` + `displayMode=minibrowser`）
 - [ ] **CP-6** — 用户在 `.env` 填 `PAYPAL_CP_CLIENT_ID` / `PAYPAL_CP_CLIENT_SECRET` / `PAYPAL_CP_BN_CODE` / `PAYPAL_CP_PARTNER_ID`
 - [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
+- [x] **CP-11** — SDK 加载重试、Buttons eligibility / Credit 支持、ACDC 渲染和表单校验、Apple/Google Pay 初始化优化；模拟回归和文档同步通过。
+- [x] **CP-12** — CP3 / CP4 部署沙盒无 Client Token 渲染验证。
+- [ ] **CP-13** — 最新部署后付款页全 radio 实测和 ACDC Token 交易阶段验证。
 - [ ] **CP-8** — 沙盒人工验证（`docs/test-cases.md` Connected Path 一节：CP4–CP7、CP-OB*、CP4-*、CP3-*、CP-PROBE）
 
 ---

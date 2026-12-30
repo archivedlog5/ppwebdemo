@@ -468,8 +468,8 @@
 | CP9b | Return 页匹配 / 新建 / 未匹配 | ① `return?tracking_id=t-new&merchantIdInPayPal=M2`（无记录）② `return?merchantIdInPayPal=ABC123` ③ `return?merchantIdInPayPal=NOPE` | ① 新建 pending 记录（带 merchant_id=M2）② 按 merchant_id 命中 `t-1` ③ 显示「未匹配到本地商户」，不写本地文件 | ✅（2026-12-29 harness）|
 | CP10 | Fee Table base URI | `GET /paypal/connected-v5/fee-table` | 200；HTML 说明页：demo 占位费率表（注明非官方）+ Logo/Return/Fee Table 三个 URL 清单 | ✅（2026-12-29 harness）|
 | CP11 | partner.js mini-browser 链接 | 打开 onboarding 页 | 页面加载 partner.js；action_url 区有 `data-paypal-button="true"` + `target="PPFrame"` 的「Sign up for PayPal」链接；生成链接后其 href = `<action_url>&displayMode=minibrowser` | ✅ 渲染部分（2026-12-29 harness）；弹窗实测待沙盒 ⬜ |
-| CP12 | 切换 radio 复用同一 SDK | 选 ready 商户 → 依次切 PayPal / Pay Later / Venmo / BCDC / ACDC / Apple Pay / Google Pay / 切回 PayPal（CP4、CP3 各一次） | 只为该商户加载 1 次 SDK（`load PayPal SDK (all components)` 日志 1 条）、`window.paypal` 引用不变、每次可见 slot 只有当前支付方式、无 `Bootstrap Error`；不可用的 radio 显示 `Unavailable for this merchant: …` | ✅（2026-12-29 headless Chrome：CP4 7 个 radio、CP3 PayPal↔Pay Later↔BCDC；Venmo `isEligible=false`、Apple Pay localhost 提示）|
-| CP13 | SDK URL 参数 | 选 ready 商户后看 `<script data-cp-sdk>` 的 src | 含 `components=buttons,card-fields,funding-eligibility,applepay,googlepay`、`enable-funding=paylater,venmo`、`buyer-country=US`、`merchant-id=<ready merchant>`、`data-partner-attribution-id=<BN>` | ✅（2026-12-29 headless Chrome）|
+| CP12 | 切换 radio 复用同一 SDK | 选 ready 商户 → 依次切 PayPal / Pay Later / Venmo / BCDC / ACDC / Apple Pay / Google Pay / 切回 PayPal（CP4、CP3 各一次） | 只为该商户加载 1 次 SDK（`load PayPal SDK (all components)` 日志 1 条）、`window.paypal` 引用不变、每次可见 slot 只有当前支付方式、无 `Bootstrap Error`；不可用的 radio 显示支付方式对应的原因 | ✅（2026-12-29 headless Chrome：CP4 7 个 radio、CP3 PayPal↔Pay Later↔BCDC；Venmo `isEligible=false`、Apple Pay localhost 提示）|
+| CP13 | SDK URL 参数 | 选 ready 商户后看 `<script data-cp-sdk>` 的 src | 含 `components=buttons,card-fields,funding-eligibility,applepay,googlepay`、`enable-funding=paylater,credit,venmo`、`buyer-country=US`、`merchant-id=<ready merchant>`、`data-partner-attribution-id=<BN>` | ✅（原参数 2026-12-29 headless Chrome；Credit 参数 2026-12-30 模拟）|
 | CP14 | 换商户重载 SDK | 重新选择同一 / 另一商户 | 旧 SDK 先 `__internal_destroy__` 再重载；`typeof paypal.Buttons === 'function'`、组件齐全（Applepay / Buttons / CardFields / Googlepay）、无 Bootstrap Error；slots 清空后只重建当前支付方式 | ✅（2026-12-29 headless Chrome：同商户重选触发重载验证）|
 
 ### 沙盒人工验证（需 `.env` 凭据）
@@ -481,6 +481,19 @@
 | CP-OB3 | 未就绪状态 | 商户授权但邮箱未确认 | status=not_ready；下拉框「未就绪」组灰显 `not_ready（邮箱未确认）` | ⬜ |
 | CP4-1 | CP4 PayPal | 选 ready 商户 → PayPal radio → 付款 | create→capture 成功，`captures[0].status === 'COMPLETED'`；每个请求带 `PayPal-Auth-Assertion` + BN Code；页面显示 Debug-Id | ⬜ |
 | CP4-2 | CP4 BCDC / ACDC | 切 BCDC、ACDC 各自付款 | 走通 create→capture；ACDC 用测试卡 4032030176760800 | ⬜ |
-| CP4-3 | CP4 其余 radio | Pay Later / Venmo / Apple Pay / Google Pay | 不可用显示「该商户不可用：…」；可用则正常渲染（Apple Pay 仅 `pp.cwen5.com`） | ⬜ |
+| CP4-3 | CP4 其余 radio | Pay Later / Venmo / Apple Pay / Google Pay | 不可用显示对应 SDK、商户或买家环境原因；可用则正常渲染（Apple Pay 仅 `pp.cwen5.com`） | ⬜ |
 | CP3-1 | CP3 PayPal / BCDC / ACDC | 同 CP4 流程 | 走通；后端请求体有 `payee.merchant_id`，**没有** `PayPal-Auth-Assertion` 头 | ⬜ |
 | CP-PROBE | 探针结论 | 浏览器 Console（`[CP-PROBE]`）+ `docs/debug-log.md` | 记录 merchant-integrations 响应形状、ACDC client token 是否需要、各 radio `isEligible()` 结果 | ⬜ |
+
+### 2026-12-30 付款页回归
+
+| ID | 用例 | 结果 |
+|---|---|---|
+| CP-UT7 | SDK 网络失败 / namespace 缺失 / 原地重试 / 商户串行加载，含 Credit URL 参数 | ✅ 3 项模拟 |
+| CP-UT8 | PayPal / Pay Later / Credit / Venmo / BCDC funding；Credit 独立资格；缺组件/缺 funding/eligibility false/异常/render reject | ✅ 10 项模拟 |
+| CP-UT9 | ACDC 缺组件、构造异常、资格不足、资格异常、渲染失败、等待字段、无效表单、正常提交和提交失败恢复 | ✅ 8 项模拟 |
+| CP-UT10 | Apple Pay SDK 加载、浏览器/商户资格；Google Pay SDK、商户配置、readiness 及重试 | ✅ 23 项临时模拟 |
+| CP-PROBE-ACDC | 部署沙盒 CP3 / CP4 选择 ready 商户再选 ACDC，观察 iframe 与 SDK script 属性 | ✅ 两页均无 `data-client-token` 且卡字段 iframe 已渲染 |
+| CP-E2E-20261230 | 最新代码部署后七个 radio 及真实沙盒 create/capture，含 ACDC Token 交易影响 | ⬜ 待真实交易验证 |
+
+`cd apps/demo-hub && npm test` 通过 37/37（原后端 16 项 + 新前端 21 项）；另执行两种钱包临时模拟 23/23，`node --check` 通过。CardFields 渲染观察在修复前部署页面完成，未提交支付。

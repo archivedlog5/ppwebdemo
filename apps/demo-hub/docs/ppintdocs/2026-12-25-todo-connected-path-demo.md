@@ -42,3 +42,11 @@
 - [ ] `DESIGN.md` 橙色深档（`#EA580C`）给后续 connected 相关 sdk 使用
 - [ ] CP1 / CP2 子类型演示（Partner 自己是商户、插件模型）
 - [ ] Live 环境切换检查（Live BN Code、Live Payer ID、用 Live Client ID 重新订阅 Webhook）
+
+## 2026-12-30 付款页修复
+
+- [x] 共享 SDK 加载重试，Buttons 检查与错误提示，Pay Later / Credit 独立资格判断。
+- [x] Apple Pay / Google Pay SDK 和资格判断、ACDC 初始化及表单校验。
+- [x] CP3 / CP4 无 Client Token 字段渲染的沙盒浏览器验证。
+- [x] 新增 21 项前端模拟回归；全部项目单元测试通过。
+- [ ] 最新代码部署后验证全 radio，完成真实沙盒 ACDC 交易及 Token / Auth-Assertion 探针。

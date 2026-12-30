@@ -1,6 +1,6 @@
 /**
  * Connected Path — Checkout（CP4 / CP3 共用）
- * 商户下拉框（所有商户，未就绪置灰）+ 7 个 radio 支付方式；切商户 / 切 radio 重载 SDK。
+ * 商户下拉框（所有商户，未就绪置灰）+ 7 个 radio 支付方式；切商户重载 SDK，切 radio 复用。
  *
  * window.DEMO = {
  *   mode: 'cp4' | 'cp3',
@@ -19,6 +19,7 @@
   // SDK 每个商户只加载一次（全组件），radio 切换只是显示对应控件 / 首次选中懒初始化
   var GOOGLE_PAY_SCRIPT = 'https://pay.google.com/gp/p/js/pay.js'
   var googlePaySdkPromise = null
+  var sdkLoadQueue = Promise.resolve()
   var PAYMENT_METHODS = {
     paypal:    { label: 'PayPal',     kind: 'buttons',    funding: 'paypal' },
     paylater:  { label: 'Pay Later',  kind: 'buttons',    funding: 'paylater' },
@@ -31,6 +32,7 @@
 
   var state = {
     merchantId: '',
+    merchantGeneration: 0,
     method: 'paypal',
     sdkMerchantId: '',   // 当前已加载 SDK 对应的商户（一个商户只加载一次全组件 SDK）
     sdkLoadingFor: '',
@@ -202,7 +204,7 @@
 
     if (!state.rendered[methodKey]) {
       state.rendered[methodKey] = true
-      if (method.kind === 'buttons') renderButtons(method, slot)
+      if (method.kind === 'buttons') renderButtons(method, slot, methodKey)
       else if (method.kind === 'cardfields') renderCardFields(slot)
       else if (method.kind === 'applepay') renderApplePay(slot)
       else if (method.kind === 'googlepay') renderGooglePay(slot)
@@ -312,14 +314,17 @@
       })
   }
 
-  // ── SDK 加载（每次切换商户 / radio 重载）─────────────────────────────
+  // ── SDK 加载（切换商户时重载，失败可重试）─────────────────────────────
   function loadScript(src, attrs) {
     return new Promise(function (resolve, reject) {
       var s = document.createElement('script')
       s.src = src
       if (attrs) Object.keys(attrs).forEach(function (k) { s.setAttribute(k, attrs[k]) })
       s.onload = function () { resolve() }
-      s.onerror = function () { reject(new Error('Failed to load script: ' + src)) }
+      s.onerror = function () {
+        s.remove()
+        reject(new Error('Failed to load script: ' + src))
+      }
       document.head.appendChild(s)
     })
   }
@@ -353,7 +358,7 @@
       'client-id=' + encodeURIComponent(window.DEMO.partnerClientId) +
       '&merchant-id=' + encodeURIComponent(merchantId) +
       '&components=buttons,card-fields,funding-eligibility,applepay,googlepay' +
-      '&enable-funding=paylater,venmo' +
+      '&enable-funding=paylater,credit,venmo' +
       '&buyer-country=US' +
       '&currency=' + encodeURIComponent(getCurrency())
     var attrs = { 'data-cp-sdk': '1' }
@@ -367,12 +372,25 @@
     if (state.sdkLoadingFor === merchantId && state.sdkPromise) return state.sdkPromise
     state.sdkLoadingFor = merchantId
     state.sdkMerchantId = ''
-    state.sdkPromise = loadPaypalSdk(merchantId).then(function () {
-      if (state.sdkLoadingFor !== merchantId) return
-      if (typeof window.paypal === 'undefined') throw new Error('PayPal SDK failed to load')
+    // SDK v5 使用全局 window.paypal，串行加载可防止切换商户时旧脚本覆盖新实例。
+    var pending = sdkLoadQueue.then(function () {
+      if (state.sdkPromise !== pending) return
+      return loadPaypalSdk(merchantId)
+    }).then(function () {
+      if (state.sdkPromise !== pending) return
+      if (!window.paypal) throw new Error('PayPal SDK failed to initialize')
       state.sdkMerchantId = merchantId
+    }).catch(function (err) {
+      if (state.sdkPromise === pending) {
+        state.sdkPromise = null
+        state.sdkLoadingFor = ''
+        state.sdkMerchantId = ''
+      }
+      throw err
     })
-    return state.sdkPromise
+    state.sdkPromise = pending
+    sdkLoadQueue = pending.catch(function () {})
+    return pending
   }
 
   // ── 后端 API ─────────────────────────────────────────────────────────
@@ -448,6 +466,7 @@
     var method = PAYMENT_METHODS[state.method]
     if (!method) return
     var merchantId = state.merchantId
+    var merchantGeneration = state.merchantGeneration
     clearResult()
 
     // SDK 已为该商户加载过 → 直接显示对应控件（首次选中才初始化），不重载 SDK
@@ -459,51 +478,86 @@
     showPlaceholder('Loading ' + method.label + '...')
     ensureSdkLoaded(merchantId)
       .then(function () {
-        if (state.merchantId !== merchantId) return
+        if (state.merchantGeneration !== merchantGeneration) return
         if (state.sdkMerchantId !== merchantId) return
         inspect('paypal SDK object (all components)', window.paypal)
         showMethod(state.method)
       })
       .catch(function (err) {
-        if (state.merchantId !== merchantId) return
-        showResult('✗ ' + (err.message || String(err)), 'error')
+        if (state.merchantGeneration !== merchantGeneration) return
+        showPlaceholder('PayPal SDK failed to load. ')
+        var placeholder = $('payment-placeholder')
+        if (placeholder) {
+          var retry = document.createElement('button')
+          retry.type = 'button'
+          retry.textContent = 'Retry SDK loading'
+          retry.addEventListener('click', renderCurrentMethod)
+          placeholder.appendChild(retry)
+        }
+        showResult('✗ PayPal SDK load error: ' + (err.message || String(err)), 'error')
       })
   }
 
   // ── buttons：PayPal / Pay Later / Venmo / BCDC ───────────────────────
-  function renderButtons(method, slot) {
-    slot.innerHTML = '<div class="cp-btn-slot sdk-loading"><div class="sdk-spinner"></div><span>Loading ' + method.label + '...</span></div>'
-
-    var FUNDING_KEY = { paypal: 'PAYPAL', paylater: 'PAYLATER', venmo: 'VENMO', card: 'CARD' }
-    var fundingSource = window.paypal.FUNDING && window.paypal.FUNDING[FUNDING_KEY[method.funding]]
-    var opts = {
-      fundingSource: fundingSource,
-      createOrder: function () { return createOrderApi({}) },
-      onApprove: function (data) { return doCapture(data.orderID) },
-      onCancel: function () { showResult('Payment cancelled.', 'error') },
-      onError: function (err) { showResult('✗ ' + (err.message || String(err)), 'error') },
+  async function renderButtons(method, slot, methodKey) {
+    slot.innerHTML = ''
+    var sources = [{ funding: method.funding, label: method.label }]
+    if (method.funding === 'paylater') sources.push({ funding: 'credit', label: 'PayPal Credit' })
+    var buttonSlots = []
+    var results = await Promise.all(sources.map(function (source) {
+      var btnSlot = document.createElement('div')
+      btnSlot.className = 'cp-btn-slot'
+      slot.appendChild(btnSlot)
+      buttonSlots.push(btnSlot)
+      return renderFundingButton(source, method, methodKey, btnSlot)
+    }))
+    if (!slot.isConnected) return
+    if (results.indexOf('rendered') !== -1) {
+      results.forEach(function (result, index) {
+        if (result === 'ineligible') buttonSlots[index].remove()
+      })
     }
-    if (method.expandCardForm) opts.expandCardForm = true
+    if (results.some(function (result) { return result === 'error' })) {
+      state.rendered[methodKey] = false
+    }
+  }
 
-    var btn
+  async function renderFundingButton(source, method, methodKey, slot) {
+    var prefix = source.label + ' unavailable: '
+    var stage = 'PayPal Buttons initialization failed'
+    var FUNDING_KEY = { paypal: 'PAYPAL', paylater: 'PAYLATER', credit: 'CREDIT', venmo: 'VENMO', card: 'CARD' }
     try {
-      btn = window.paypal.Buttons(opts)
-    } catch (e) {
-      showUnavailable(method.label + ' unavailable: ' + (e.message || String(e)), slot)
-      return
+      if (!window.paypal || typeof window.paypal.Buttons !== 'function') {
+        throw new Error('PayPal SDK did not provide the Buttons component')
+      }
+      var fundingSource = window.paypal.FUNDING && window.paypal.FUNDING[FUNDING_KEY[source.funding]]
+      if (!fundingSource) throw new Error('PayPal SDK did not provide the ' + FUNDING_KEY[source.funding] + ' funding source')
+      var opts = {
+        fundingSource: fundingSource,
+        createOrder: function () { return createOrderApi({ paymentMethod: methodKey }) },
+        onApprove: function (data) { return doCapture(data.orderID) },
+        onCancel: function () { showResult('Payment cancelled.', 'error') },
+        onError: function (err) { showResult('✗ ' + source.label + ' payment error: ' + (err.message || String(err)), 'error') },
+      }
+      if (method.expandCardForm) opts.expandCardForm = true
+      var btn = window.paypal.Buttons(opts)
+      inspect('Buttons(' + source.funding + ')', btn)
+      stage = 'eligibility check failed'
+      var eligible = btn.isEligible()
+      console.log('[CP-PROBE] ' + source.label + ' isEligible:', eligible)
+      if (!eligible) {
+        var reason = 'not eligible for the current merchant or buyer environment (isEligible=false)'
+        if (source.funding === 'venmo') reason += '; Venmo is US-only and sandbox availability can vary'
+        showUnavailable(reason, slot, prefix)
+        return 'ineligible'
+      }
+      stage = 'button rendering failed'
+      await btn.render(slot)
+      return 'rendered'
+    } catch (err) {
+      if (slot.isConnected) showUnavailable(stage + ': ' + (err.message || String(err)), slot, prefix)
+      return 'error'
     }
-    inspect('Buttons(' + method.funding + ')', btn)
-    var eligible = false
-    try { eligible = btn.isEligible() } catch (e) { eligible = false }
-    console.log('[CP-PROBE] ' + method.label + ' isEligible:', eligible)
-    if (!eligible) {
-      showUnavailable(method.label + ' unavailable: not supported for this merchant or buyer environment (isEligible=false)', slot)
-      return
-    }
-    var btnSlot = slot.querySelector('.cp-btn-slot')
-    btnSlot.classList.remove('sdk-loading')
-    btnSlot.innerHTML = ''
-    btn.render(btnSlot)
   }
 
   // ── ACDC（CardFields）────────────────────────────────────────────────
@@ -525,7 +579,14 @@
     })
   }
 
-  function renderCardFields(slot) {
+  async function renderCardFields(slot) {
+    var prefix = 'ACDC Card unavailable: '
+    var stage = 'CardFields initialization failed'
+    if (!window.paypal || typeof window.paypal.CardFields !== 'function') {
+      showUnavailable('PayPal SDK did not provide the CardFields component', slot, prefix)
+      state.rendered.acdc = false
+      return
+    }
     slot.innerHTML =
       '<div class="field-group">' +
         '<label class="field-label">Name on Card</label>' +
@@ -540,84 +601,110 @@
         '<div class="field-group"><label class="field-label">Expiry</label><div class="field-host" id="card-expiry-container"></div></div>' +
         '<div class="field-group"><label class="field-label">CVV</label><div class="field-host" id="card-cvv-container"></div></div>' +
       '</div>' +
-      '<button id="acdc-pay-btn" class="pay-btn pay-btn-paypal" type="button">Pay Now</button>' +
+      '<button id="acdc-pay-btn" class="pay-btn pay-btn-paypal" type="button" disabled>Pay Now</button>' +
       '<div class="test-hint">Test card: <strong>4032030176760800</strong> · Any future date · Any CVV</div>'
 
-    var cardFields = window.paypal.CardFields({
-      createOrder: function () {
-        return createOrderApi({
-          scaMethod: 'SCA_WHEN_REQUIRED',
-          cardholderName: ($('card-name') && $('card-name').value.trim()) || '',
-          billingAddress: window.DEMO.billing || {},
-        })
-      },
-      onApprove: function (data) {
-        var liabilityShift = data.liabilityShift
-        console.log('[CP-PROBE] ACDC 3DS liabilityShift (client):', liabilityShift)
-        if (!liabilityShift || liabilityShift === 'POSSIBLE') return doCapture(data.orderID)
-        return getOrderApi(data.orderID).then(function (result) {
-          var authResult = (result.payment_source && result.payment_source.card && result.payment_source.card.authentication_result) || {}
-          var threeDS = authResult.three_d_secure || {}
-          var ls = authResult.liability_shift
-          var enrollment = threeDS.enrollment_status
-          var authStatus = threeDS.authentication_status
-          if (ls === 'NO' && (enrollment === 'N' || enrollment === 'U' || enrollment === 'B')) {
-            return doCapture(data.orderID)
-          }
-          if (ls === 'UNKNOWN') showResult('✗ 3D Secure unavailable — please retry.', 'error')
-          else showResult('✗ 3D Secure declined (enrollment: ' + enrollment + ', auth: ' + authStatus + ') — please try another card.', 'error')
-        })
-      },
-      onError: function (err) { showResult('✗ ' + (err.message || String(err)), 'error') },
-      onCancel: function () {
-        showResult('3D Secure cancelled — payment not completed.', 'error')
-        var b = $('acdc-pay-btn')
-        if (b) b.disabled = false
-      },
-      style: {
-        input: { 'font-family': "'Space Mono', monospace", 'font-size': '13px', color: 'inherit' },
-        '.invalid': { color: '#EF4455' },
-      },
-      inputEvents: {
-        onChange: function (data) {
-          if (data && data.fields) updateFieldStates(data.fields)
+    var payBtn = slot.querySelector('#acdc-pay-btn')
+    var fieldsReady = false
+    try {
+      var cardFields = window.paypal.CardFields({
+        createOrder: function () {
+          return createOrderApi({
+            scaMethod: 'SCA_WHEN_REQUIRED',
+            cardholderName: ($('card-name') && $('card-name').value.trim()) || '',
+            billingAddress: window.DEMO.billing || {},
+          })
         },
-      },
-    })
-    inspect('CardFields instance', cardFields)
-    state.cardFields = cardFields
-
-    var eligible = false
-    try { eligible = cardFields.isEligible() } catch (e) { eligible = false }
-    console.log('[CP-PROBE] ACDC isEligible:', eligible)
-    if (!eligible) {
-      showUnavailable('ACDC Card unavailable: CardFields.isEligible() returned false', slot)
-      return
-    }
-    cardFields.NumberField({ placeholder: '4032030176760800' }).render('#card-number-container')
-    cardFields.ExpiryField({ placeholder: 'MM / YY' }).render('#card-expiry-container')
-    cardFields.CVVField({ placeholder: '•••' }).render('#card-cvv-container')
-
-    var payBtn = $('acdc-pay-btn')
-    if (payBtn) {
-      payBtn.addEventListener('click', function () {
-        if (!validateAmount()) return
-        payBtn.disabled = true
-        var billing = window.DEMO.billing || {}
-        cardFields.submit({
-          billingAddress: {
-            addressLine1: billing.addressLine1 || '',
-            addressLine2: billing.addressLine2 || '',
-            adminArea1: billing.adminArea1 || '',
-            adminArea2: billing.adminArea2 || '',
-            countryCode: billing.countryCode || '',
-            postalCode: billing.postalCode || '',
+        onApprove: function (data) {
+          var liabilityShift = data.liabilityShift
+          console.log('[CP-PROBE] ACDC 3DS liabilityShift (client):', liabilityShift)
+          if (!liabilityShift || liabilityShift === 'POSSIBLE') return doCapture(data.orderID)
+          return getOrderApi(data.orderID).then(function (result) {
+            if (result.error) throw new Error(result.error)
+            var authResult = (result.payment_source && result.payment_source.card && result.payment_source.card.authentication_result) || {}
+            var threeDS = authResult.three_d_secure || {}
+            var ls = authResult.liability_shift
+            var enrollment = threeDS.enrollment_status
+            var authStatus = threeDS.authentication_status
+            if (ls === 'NO' && (enrollment === 'N' || enrollment === 'U' || enrollment === 'B')) {
+              return doCapture(data.orderID)
+            }
+            if (ls === 'UNKNOWN') showResult('✗ 3D Secure unavailable — please retry.', 'error')
+            else showResult('✗ 3D Secure declined (enrollment: ' + enrollment + ', auth: ' + authStatus + ') — please try another card.', 'error')
+          })
+        },
+        onError: function (err) {
+          showResult('✗ ACDC payment error: ' + (err.message || String(err)), 'error')
+          if (payBtn && fieldsReady) payBtn.disabled = false
+        },
+        onCancel: function () {
+          showResult('3D Secure cancelled — payment not completed.', 'error')
+          if (payBtn && fieldsReady) payBtn.disabled = false
+        },
+        style: {
+          input: { 'font-family': "'Space Mono', monospace", 'font-size': '13px', color: 'inherit' },
+          '.invalid': { color: '#EF4455' },
+        },
+        inputEvents: {
+          onChange: function (data) {
+            if (data && data.fields) updateFieldStates(data.fields)
           },
-        }).catch(function (err) {
-          showResult('✗ ' + (err.message || String(err)), 'error')
-          payBtn.disabled = false
-        })
+        },
       })
+      inspect('CardFields instance', cardFields)
+      stage = 'CardFields eligibility check failed'
+      var eligible = cardFields.isEligible()
+      console.log('[CP-PROBE] ACDC isEligible:', eligible)
+      if (!eligible) {
+        showUnavailable('CardFields.isEligible() returned false for this merchant or buyer environment', slot, prefix)
+        return
+      }
+      stage = 'CardFields rendering failed'
+      await Promise.all([
+        cardFields.NumberField({ placeholder: '4032030176760800' }).render('#card-number-container'),
+        cardFields.ExpiryField({ placeholder: 'MM / YY' }).render('#card-expiry-container'),
+        cardFields.CVVField({ placeholder: '•••' }).render('#card-cvv-container'),
+      ])
+      if (!slot.isConnected) return
+      state.cardFields = cardFields
+      if (!payBtn) throw new Error('Pay Now button is missing')
+      fieldsReady = true
+      payBtn.disabled = false
+      payBtn.addEventListener('click', async function () {
+        if (payBtn.disabled || !validateAmount()) return
+        payBtn.disabled = true
+        clearResult()
+        try {
+          var form = await cardFields.getState()
+          if (!slot.isConnected) return
+          if (form && form.fields) updateFieldStates(form.fields)
+          if (!form || form.isFormValid !== true) {
+            var errors = form && form.errors && form.errors.length ? ' (' + form.errors.join(', ') + ')' : ''
+            showResult('✗ Please complete valid card details' + errors + '.', 'error')
+            return
+          }
+          var billing = window.DEMO.billing || {}
+          await cardFields.submit({
+            billingAddress: {
+              addressLine1: billing.addressLine1 || '',
+              addressLine2: billing.addressLine2 || '',
+              adminArea1: billing.adminArea1 || '',
+              adminArea2: billing.adminArea2 || '',
+              countryCode: billing.countryCode || '',
+              postalCode: billing.postalCode || '',
+            },
+          })
+        } catch (err) {
+          if (slot.isConnected) showResult('✗ ACDC payment error: ' + (err.message || String(err)), 'error')
+        } finally {
+          payBtn.disabled = false
+        }
+      })
+    } catch (err) {
+      if (!slot.isConnected) return
+      state.cardFields = null
+      state.rendered.acdc = false
+      showUnavailable(stage + ': ' + (err.message || String(err)), slot, prefix)
     }
   }
 
@@ -926,6 +1013,7 @@
     var merchantSel = $('merchant-select')
     if (merchantSel) {
       merchantSel.addEventListener('change', function () {
+        state.merchantGeneration++
         if (!this.value) {
           state.merchantId = ''
           state.sdkMerchantId = ''

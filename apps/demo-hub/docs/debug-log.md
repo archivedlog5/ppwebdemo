@@ -1,5 +1,15 @@
 # Debug Log — demo-hub
 
+## 2026-12-30 — connected-v5 SDK 重试、资格判定与渲染错误
+
+**原因与修复**：共享 PayPal SDK 失败 Promise 被复用、Buttons eligibility 异常被当成 false、渲染 Promise 未捕获、缺少 CREDIT 检查，ACDC 未等待字段完成及未校验已填表单。已清理失败状态、串行重载、分阶段输出错误、独立判定 Pay Later / Credit，并启用 CardFields `getState()` 前置校验。Apple Pay 已修正非 Safari SDK 加载；Google Pay 已修正按需加载失败和 `existingPaymentMethodRequired`。
+
+**Client Token 验证**：2026-12-30 已在部署于 `pp.cwen5.com` 的沙盒 CP3 和 CP4 页面选择 ready 商户并切至 ACDC，确认 `<script data-cp-sdk>` 无 `data-client-token`，卡号、有效期与 CVV 的 PayPal iframe 已渲染。结论仅覆盖 SDK 初始化及字段渲染。通用 v5 指南展示无 Token 的 CardFields 集成，Partner 指南示例含 Token；现阶段保留原有初始化路径和后端探针。实际 create/capture、不同商户及 CP4 Auth-Assertion 的 Token 行为仍待沙盒交易验证。参考 [v5 CardFields](https://developer.paypal.com/v5/expanded/integrate)、[Partner ACDC](https://developer.paypal.com/platforms/checkout/advanced/integrate/)。
+
+**回归**：项目 37/37，专项钱包模拟 23/23；尚未执行真实交易。
+
+---
+
 ---
 
 ## 2026-12-29 — connected-v5 付款页切换 radio 报 `window.paypal.Buttons is not a function`

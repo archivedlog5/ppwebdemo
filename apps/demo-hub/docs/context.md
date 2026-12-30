@@ -22,6 +22,7 @@
 - **产品配置**：由 Supabase `demohub.products` 管理；启动时读入内存 Map，配置变更后重启 demo-hub 生效。`product_key` 与代码路由绑定，admin 只读。
 - **Braintree SDK 目录**：`sdk_version = 'server-sdk'`（历史文档中的 `web-sdk` 已废弃）。
 - **支付 demo**：统一走沙盒；凭证从 `.env` 读取，不 hardcode；不做真实资金操作。
+- **Connected-v5 付款页**：CP3 / CP4 共用一个 SDK 加载、资格检查及付款前端；商户切换串行重载，失败可重试；Pay Later 支持 Credit 和 ACDC 检查表单。详细进度见 `docs/progress.md`（2026-12-30）。
 - **调试探针**：每个新 demo 的客户端 JS 保留 `inspect()`/console 探针，结论记录到 `docs/debug-log.md`。
 
 ## 当前状态（2026-10-22）

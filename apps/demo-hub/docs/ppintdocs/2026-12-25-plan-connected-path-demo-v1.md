@@ -49,3 +49,7 @@
 | Partner 沙盒配置缺 feature / capability | 在 onboarding 探针里核对 merchant-integrations，缺项记入 debug-log，联系 Partner Setup 调整 |
 | CP4 下 ACDC 的 token 做法与文档不符 | 步骤 3 先探针再定型，不凭文档假设 |
 | Apple Pay 域名限制 | 仅在 `pp.cwen5.com` 验证；本地显示提示 |
+
+## 2026-12-30 后续验证
+
+初版计划的付款页 SDK 细节由 `2026-12-29-plan-connected-path-demo-v2.md` 的 2026-12-30 补充更新。ACDC Token 探针已完成 CP3/CP4 无 Token 渲染验证，交易验证仍待完成。

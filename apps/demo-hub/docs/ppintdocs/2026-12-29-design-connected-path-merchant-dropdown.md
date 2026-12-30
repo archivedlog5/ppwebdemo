@@ -32,3 +32,7 @@
 - CP4 / CP3 共用该逻辑；差异仍只在后端（`PayPal-Auth-Assertion` vs `payee.merchant_id`）。
 - 状态：已随 connected-v5 实现（2026-12-29，`public/js/paypal/connected-v5/checkout.js`）。
 - 原设计 §3 中「商户下拉框（仅 status=ready）」一行已被本文件取代。
+
+## 2026-12-30 补充
+
+商户快速切换时按顺序加载 PayPal SDK，并忽略已经离开商户的异步结果。失败清除加载状态并提供 `Retry SDK loading`；成功或首次选中后仍按每个支付方式各自的资格检查渲染（详见 `2026-12-25-design-connected-path-demo.md`）。

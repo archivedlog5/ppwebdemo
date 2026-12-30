@@ -173,3 +173,17 @@
 - 测试：`test/connected-path.test.js` 新增 `reconcileReturnMerchant` 用例（共 15 条）。
 - Onboarding 页 action_url 区新增 `partner.js` mini-browser 弹窗链接（`data-paypal-button="true"`、`target="PPFrame"`、`href=<action_url>&displayMode=minibrowser`，页面加载 partner.js）。
 - 付款页 SDK 改为「每商户加载一次全组件」：`components=buttons,card-fields,funding-eligibility,applepay,googlepay` + `enable-funding=paylater,venmo` + `buyer-country=US`；radio 切换只切 slot 显示 / 首次选中懒初始化，不重载 SDK；换商户才重载（先 `__internal_destroy__`）。
+
+## 追加（2026-12-30）：全支付方式资格与错误处理
+
+- 共用 SDK URL 包含 `components=buttons,card-fields,funding-eligibility,applepay,googlepay`、`enable-funding=paylater,credit,venmo`、`buyer-country=US`、当前币种和 `merchant-id`；商户切换串行加载并销毁旧 SDK。失败清空 Promise，显示 `Retry SDK loading`，可原地重试。radio 切换复用 SDK。
+- Buttons（PayPal / Pay Later / Venmo / BCDC）逐一验证组件和明确的 funding source，再调用 `isEligible()` 并等待 `render()`。资格不足、检查异常和渲染失败分别提示；Pay Later 同时检查 `PAYLATER`、`CREDIT`，展示符合资格的按钮；BCDC 保留 `expandCardForm: true`。Venmo 沿用沙盒 `buyer-country=US` 模拟，资格由 SDK 决定。
+- ACDC 验证 `CardFields` 组件及 `isEligible()`；等 Number / Expiry / CVV 三个字段渲染完成后启用 Pay Now，提交前调用 `getState()` 检查 `isFormValid`，失败、取消或提交结束后恢复按钮。现有 CP3/CP4 Client Token 探针保留，前端无需为本次初始化修复接入 Token。
+- Apple Pay 两页在 head 加载 Apple 官方 SDK，检查 API/版本/支付能力及 PayPal `config().isEligible`；Google Pay 按需加载 SDK，失败可重试，检查 `allowedPaymentMethods`、`merchantInfo` 和 `isReadyToPay().result`，不要求已保存支付方式。
+
+2026-12-30 已在部署于 `pp.cwen5.com` 的沙盒 CP3 和 CP4 页面选择 ready 商户并切至 ACDC，确认 `<script data-cp-sdk>` 无 `data-client-token`，卡号、有效期与 CVV 的 PayPal iframe 已渲染。结论仅覆盖 SDK 初始化及字段渲染。通用 v5 指南展示无 Token 的 CardFields 集成，Partner 指南示例含 Token；现阶段保留原有初始化路径和后端探针。实际 create/capture、不同商户及 CP4 Auth-Assertion 的 Token 行为仍待沙盒交易验证。参考 [v5 CardFields](https://developer.paypal.com/v5/expanded/integrate)、[Partner ACDC](https://developer.paypal.com/platforms/checkout/advanced/integrate/)。
+
+- [x] 共享 `checkout.js` 实现及两页 Apple SDK 配置。
+- [x] `test/connected-checkout.test.js` 新增 21 项回归，`npm test` 37/37；Apple Pay / Google Pay 临时模拟回归 23/23。
+- [x] 同步需求、设计、计划、待办、进度、调试和测试记录。
+- [ ] 最新部署后 CP3/CP4 真实沙盒交易和全 radio 浏览器复测。

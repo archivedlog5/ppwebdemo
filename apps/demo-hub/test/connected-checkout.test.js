@@ -1,0 +1,152 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { readFileSync } = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const checkout = readFileSync(path.join(__dirname, '../src/public/js/paypal/connected-v5/checkout.js'), 'utf8');
+
+function element(tag) {
+  return {
+    tag, style: {}, children: [], isConnected: true, disabled: false, textContent: '', events: {},
+    classList: { add() {}, remove() {} },
+    setAttribute() {},
+    appendChild(child) { child.parent = this; this.children.push(child); },
+    remove() { this.isConnected = false; if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); },
+    addEventListener(type, callback) { this.events[type] = callback; },
+    set innerHTML(value) { this.html = value; this.children = []; },
+    get innerHTML() { return this.html || ''; },
+  };
+}
+function messages(node) {
+  return [node.textContent, ...node.children.map(messages)].join(' ');
+}
+function harness(paypal = {}) {
+  const scripts = [];
+  const result = element('result');
+  const payment = element('payment-container');
+  const placeholder = element('payment-placeholder');
+  payment.querySelectorAll = () => [];
+  const payButton = element('button');
+  const slot = element('div');
+  Object.defineProperty(slot, 'innerHTML', {
+    get() { return this.html || ''; },
+    set(value) { this.html = value; this.children = []; if (value.includes('id="acdc-pay-btn"')) payButton.disabled = value.includes('type="button" disabled'); },
+  });
+  slot.querySelector = selector => selector === '#acdc-pay-btn' ? payButton : null;
+  const context = {
+    paypal, DEMO: { partnerClientId: 'test', bnCode: 'test', billing: { countryCode: 'US' } },
+    document: {
+      addEventListener() {}, createElement: element,
+      getElementById(id) { return ({ result, 'payment-container': payment, 'payment-placeholder': placeholder })[id] || null; },
+      querySelectorAll() { return scripts.filter(script => script.isConnected); },
+      head: { appendChild(script) { scripts.push(script); } },
+    },
+    console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
+  };
+  context.window = context;
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, PAYMENT_METHODS }\n})()'), context);
+  return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
+}
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+for (const failure of ['network', 'missing namespace']) {
+  test(`shared PayPal SDK recovers from ${failure}`, async () => {
+    const h = harness(); h.state.merchantId = 'seller';
+    h.renderCurrentMethod(); await tick();
+    assert.equal(h.scripts.length, 1);
+    assert.match(h.scripts[0].src, /enable-funding=paylater,credit,venmo/);
+    if (failure === 'network') h.scripts[0].onerror(); else h.scripts[0].onload();
+    await tick();
+    assert.equal(h.state.sdkPromise, null);
+    assert.match(h.placeholder.children.at(-1).textContent, /Retry SDK loading/);
+    assert.match(h.result.textContent, /PayPal SDK load error/);
+    const retry = h.ensureSdkLoaded('seller');
+    assert.equal(retry, h.ensureSdkLoaded('seller'));
+    await tick();
+    assert.equal(h.scripts.length, 2);
+    h.context.paypal = {}; h.scripts[1].onload(); await retry;
+    assert.equal(h.state.sdkMerchantId, 'seller');
+  });
+}
+test('merchant switches serialize SDK loads and only newest SDK becomes active', async () => {
+  const h = harness();
+  const old = h.ensureSdkLoaded('old'); await tick();
+  const next = h.ensureSdkLoaded('new'); await tick();
+  assert.equal(h.scripts.length, 1);
+  h.context.paypal = {}; h.scripts[0].onload(); await old; await tick();
+  assert.equal(h.scripts.length, 2);
+  assert.match(h.scripts[1].src, /merchant-id=new/);
+  h.context.paypal = {}; h.scripts[1].onload(); await next;
+  assert.equal(h.state.sdkMerchantId, 'new');
+});
+const funding = { PAYPAL: 'paypal', PAYLATER: 'paylater', CREDIT: 'credit', VENMO: 'venmo', CARD: 'card' };
+for (const [method, expected] of [['paypal', ['paypal']], ['paylater', ['paylater', 'credit']], ['venmo', ['venmo']], ['bcdc', ['card']]]) {
+  test(`${method} initializes only its requested funding sources`, async () => {
+    const calls = [], renders = [];
+    const h = harness({ FUNDING: funding, Buttons: opts => { calls.push(opts); return { isEligible: () => true, render: () => { renders.push(opts.fundingSource); return Promise.resolve(); } }; } });
+    await h.renderButtons(h.PAYMENT_METHODS[method], h.slot, method);
+    assert.deepEqual(renders, expected);
+    assert.equal(Boolean(calls[0].expandCardForm), method === 'bcdc');
+  });
+}
+test('Pay Later renders eligible Credit even when Pay Later is unavailable', async () => {
+  const rendered = [];
+  const h = harness({ FUNDING: funding, Buttons: opts => ({ isEligible: () => opts.fundingSource === 'credit', render: () => rendered.push(opts.fundingSource) }) });
+  await h.renderButtons(h.PAYMENT_METHODS.paylater, h.slot, 'paylater');
+  assert.deepEqual(rendered, ['credit']);
+  assert.equal(h.slot.children.length, 1);
+});
+for (const [name, paypal, pattern] of [
+  ['missing Buttons', {}, /Buttons component/],
+  ['missing explicit funding', { FUNDING: {}, Buttons() { assert.fail('must not create default button'); } }, /funding source/],
+  ['ineligible', { FUNDING: funding, Buttons: () => ({ isEligible: () => false }) }, /isEligible=false/],
+  ['eligibility exception', { FUNDING: funding, Buttons: () => ({ isEligible() { throw Error('eligibility unavailable'); } }) }, /eligibility check failed.*eligibility unavailable/],
+  ['render rejection', { FUNDING: funding, Buttons: () => ({ isEligible: () => true, render: () => Promise.reject(Error('iframe error')) }) }, /button rendering failed.*iframe error/],
+]) {
+  test(`Buttons reports ${name}`, async () => {
+    const h = harness(paypal); await h.renderButtons(h.PAYMENT_METHODS.paypal, h.slot, 'paypal');
+    assert.match(messages(h.slot), pattern);
+    if (name !== 'ineligible') assert.equal(h.state.rendered.paypal, false);
+  });
+}
+function cardFields({ eligible = true, render, form = { isFormValid: true }, submit } = {}) {
+  const field = () => ({ render: render || (() => Promise.resolve()) });
+  return { isEligible: () => eligible, NumberField: field, ExpiryField: field, CVVField: field, getState: () => Promise.resolve(form), submit: submit || (() => Promise.resolve()) };
+}
+for (const [name, paypal, pattern] of [
+  ['missing component', {}, /CardFields component/],
+  ['initialization exception', { CardFields() { throw Error('init failed'); } }, /initialization failed.*init failed/],
+  ['ineligible merchant', { CardFields: () => cardFields({ eligible: false }) }, /isEligible\(\) returned false/],
+  ['eligibility exception', { CardFields: () => ({ isEligible() { throw Error('eligibility unavailable'); } }) }, /eligibility check failed.*eligibility unavailable/],
+  ['render rejection', { CardFields: () => cardFields({ render: () => Promise.reject(Error('field error')) }) }, /rendering failed.*field error/],
+]) {
+  test(`ACDC reports ${name}`, async () => {
+    const h = harness(paypal); await h.renderCardFields(h.slot);
+    assert.match(messages(h.slot), pattern);
+    assert.equal(h.state.cardFields, null);
+  });
+}
+test('ACDC waits for all card fields, rejects invalid form and re-enables button', async () => {
+  let finish; const rendered = new Promise(resolve => { finish = resolve; }); let submits = 0;
+  const h = harness({ CardFields: () => cardFields({ render: () => rendered, form: { isFormValid: false, errors: ['INVALID_CVV'] }, submit: () => { submits++; } }) });
+  const loading = h.renderCardFields(h.slot);
+  assert.equal(h.payButton.disabled, true);
+  finish(); await loading;
+  assert.equal(h.payButton.disabled, false);
+  await h.payButton.events.click();
+  assert.equal(submits, 0);
+  assert.match(h.result.textContent, /INVALID_CVV/);
+  assert.equal(h.payButton.disabled, false);
+});
+for (const reject of [false, true]) {
+  test(`ACDC valid form ${reject ? 'recovers from submit rejection' : 'submits once'}`, async () => {
+    let submits = 0;
+    const h = harness({ CardFields: () => cardFields({ submit: () => { submits++; return reject ? Promise.reject(Error('declined')) : Promise.resolve(); } }) });
+    await h.renderCardFields(h.slot);
+    await h.payButton.events.click();
+    assert.equal(submits, 1);
+    assert.equal(h.payButton.disabled, false);
+    if (reject) assert.match(h.result.textContent, /declined/);
+  });
+}
