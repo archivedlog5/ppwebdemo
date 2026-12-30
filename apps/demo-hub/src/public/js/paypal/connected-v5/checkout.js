@@ -18,6 +18,7 @@
 
   // SDK 每个商户只加载一次（全组件），radio 切换只是显示对应控件 / 首次选中懒初始化
   var GOOGLE_PAY_SCRIPT = 'https://pay.google.com/gp/p/js/pay.js'
+  var googlePaySdkPromise = null
   var PAYMENT_METHODS = {
     paypal:    { label: 'PayPal',     kind: 'buttons',    funding: 'paypal' },
     paylater:  { label: 'Pay Later',  kind: 'buttons',    funding: 'paylater' },
@@ -761,43 +762,64 @@
   }
 
   // ── Google Pay ───────────────────────────────────────────────────────
-  function renderGooglePay(slot) {
-    slot.innerHTML = '<div id="googlepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Google Pay...</span></div>'
-    var ensureGoogle = (window.google && window.google.payments)
-      ? Promise.resolve()
-      : loadScript(GOOGLE_PAY_SCRIPT, { 'data-cp-extra': '1' })
+  function hasGooglePaySdk() {
+    return window.google && window.google.payments && window.google.payments.api &&
+      typeof window.google.payments.api.PaymentsClient === 'function'
+  }
 
-    ensureGoogle.then(function () {
+  function ensureGooglePaySdk() {
+    if (hasGooglePaySdk()) return Promise.resolve()
+    if (!googlePaySdkPromise) {
+      googlePaySdkPromise = loadScript(GOOGLE_PAY_SCRIPT, { 'data-cp-extra': '1' })
+        .then(function () { googlePaySdkPromise = null })
+        .catch(function (err) {
+          googlePaySdkPromise = null
+          throw err
+        })
+    }
+    return googlePaySdkPromise
+  }
+
+  function renderGooglePay(slot) {
+    var unavailablePrefix = 'Google Pay unavailable: '
+    var errorStage = 'Google Pay SDK load failed'
+    slot.innerHTML = '<div id="googlepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Google Pay...</span></div>'
+
+    ensureGooglePaySdk().then(function () {
       if (!slot.isConnected) return
-      if (typeof google === 'undefined' || !google.payments) {
-        showUnavailable('Google Pay unavailable: the Google Pay SDK is not loaded', slot)
-        return
+      errorStage = 'Google Pay SDK initialization failed'
+      if (!hasGooglePaySdk()) {
+        throw new Error('PaymentsClient is unavailable')
       }
-      if (!window.paypal.Googlepay) {
-        showUnavailable('Google Pay unavailable: PayPal SDK did not provide the Googlepay component', slot)
+      if (!window.paypal || typeof window.paypal.Googlepay !== 'function') {
+        showUnavailable('PayPal SDK did not provide the Googlepay component', slot, unavailablePrefix)
         return
       }
       var client = new google.payments.api.PaymentsClient({ environment: 'TEST' })
-      state.googlepayClient = client
 
+      errorStage = 'PayPal merchant config error'
       return window.paypal.Googlepay().config().then(function (config) {
         if (!slot.isConnected) return
         inspect('googlepay.config()', config)
-        state.googlepayConfig = config
+        if (!config || !Array.isArray(config.allowedPaymentMethods) || !config.allowedPaymentMethods.length ||
+            !config.merchantInfo || typeof config.merchantInfo !== 'object' || Array.isArray(config.merchantInfo)) {
+          throw new Error('allowedPaymentMethods or merchantInfo is missing or invalid')
+        }
+        errorStage = 'Google Pay readiness check failed'
         return client.isReadyToPay({
           apiVersion: 2,
           apiVersionMinor: 0,
           allowedPaymentMethods: config.allowedPaymentMethods,
-          existingPaymentMethodRequired: true,
         }).then(function (resp) {
           if (!slot.isConnected) return
           console.log('[CP-PROBE] google isReadyToPay:', resp)
-          if (!resp.result) {
-            showUnavailable('Google Pay unavailable: Google Pay is not set up on this device or Google account', slot)
+          if (!resp || resp.result !== true) {
+            showUnavailable('this device or browser cannot make Google Pay payments with the supported payment methods', slot, unavailablePrefix)
             return
           }
           var el = $('googlepay-button-container')
           if (!el) return
+          errorStage = 'Google Pay button rendering failed'
           el.classList.remove('sdk-loading')
           el.innerHTML = ''
           var btn = client.createButton({
@@ -807,11 +829,16 @@
             onClick: function () { onGooglePayClick() },
           })
           el.appendChild(btn)
+          state.googlepayClient = client
+          state.googlepayConfig = config
         })
       })
     }).catch(function (err) {
       if (!slot.isConnected) return
-      showResult('✗ Google Pay config error: ' + (err.message || String(err)), 'error')
+      var detail = (err && (err.statusMessage || err.message)) || String(err)
+      if (err && err.statusCode) detail = err.statusCode + ': ' + detail
+      showUnavailable(errorStage + ': ' + detail, slot, unavailablePrefix)
+      state.rendered.googlepay = false
     })
   }
 
