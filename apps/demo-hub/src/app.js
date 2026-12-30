@@ -39,8 +39,17 @@ app.use(function (req, res, next) {
     return p.startsWith('/css/') || p.startsWith('/js/') || p.startsWith('/img/') || p.startsWith('/favicon')
   }
 
+  // Merchant hosts are only for a selected Connected-v5 checkout and its API calls.
+  if (TEST_DOMAINS.includes(host)) {
+    const selectedCheckout = /^\/paypal\/connected-v5\/checkout-cp[34]\/?$/.test(p) &&
+      typeof req.query.merchantId === 'string' && req.query.merchantId
+    if (selectedCheckout || p.startsWith('/paypal/connected-v5/api/') || isAsset(p)) return next()
+    if (p.startsWith('/paypal/')) return res.redirect(302, 'https://pp.cwen5.com' + req.originalUrl)
+    return res.redirect(302, 'https://demo.cwen5.com/')
+  }
+
   // pp.cwen5.com → 只服务 PayPal + 静态资源
-  if (host === 'pp.cwen5.com' || TEST_DOMAINS.includes(host)) {
+  if (host === 'pp.cwen5.com') {
     if (!p.startsWith('/paypal') && !isAsset(p)) return res.redirect(302, 'https://demo.cwen5.com/')
     return next()
   }

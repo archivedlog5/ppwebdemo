@@ -537,3 +537,7 @@ Both `streetAddress` and `addressLine1` were tried — both rejected. The one-ti
 ## 2026-12-30 — Connected-v5 商户域名自动切换
 
 原先仅更新 Open checkout 链接，没有执行浏览器跨域导航。现已在商户选择事件中先比较当前 host 与映射 host，跨域时导航并在目标页面恢复商户和支付方式后查询域名。当前 host 与映射一致时，仅查询域名。
+
+## 2026-12-30 — 商户域名残留
+
+原商户域名 Host 路由分支接受所有 PayPal 路径，取消商户选择时也没有发起导航。现已补充返回 Partner Checkout 的客户端逻辑及服务端页面重定向，验证文件与 Connected-v5 API 正常保留。

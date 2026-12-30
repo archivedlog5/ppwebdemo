@@ -68,12 +68,25 @@ for (const host of ['pp.cwen5.com', ...TEST_DOMAINS]) {
     assert.deepEqual(result.body, fs.readFileSync(path.join(__dirname, '../.well-known/apple-developer-merchantid-domain-association')));
   });
 }
-for (const [mode, host] of [['cp3', TEST_DOMAINS[0]], ['cp4', TEST_DOMAINS[1]]]) {
+for (const [mode, host, merchantId] of [['cp3', TEST_DOMAINS[0], 'A'], ['cp4', TEST_DOMAINS[1], 'B']]) {
   test(`${mode} checkout on merchant host includes the domain probe`, async () => {
-    const result = await request(host, prefix + '/checkout-' + mode);
+    const result = await request(host, prefix + '/checkout-' + mode + '?merchantId=' + merchantId);
     assert.equal(result.status, 200);
     assert.match(result.body.toString(), /id="applepay-domain-panel"/);
     assert.match(result.body.toString(), /\/api\/applepay\/domains/);
+  });
+  test(`${mode} checkout without a merchant redirects to the partner host`, async () => {
+    const url = prefix + '/checkout-' + mode + '?currency=EUR&amount=42.50';
+    const result = await request(host, url);
+    assert.equal(result.status, 302);
+    assert.equal(result.headers.location, 'https://pp.cwen5.com' + url);
+  });
+  test(`${host} other demo navigation returns to the partner host`, async () => {
+    for (const url of ['/paypal/jssdk-v5/applepay-ecm?currency=USD', '/paypal/jssdk-v6/paypal-ecm', prefix + '/onboarding']) {
+      const result = await request(host, url);
+      assert.equal(result.status, 302);
+      assert.equal(result.headers.location, 'https://pp.cwen5.com' + url);
+    }
   });
 }
 test('merchant list gives existing and subsequent merchants the assigned domains', async () => {

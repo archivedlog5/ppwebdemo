@@ -312,6 +312,8 @@
       }
       sel.value = requestedId
       sel.dispatchEvent(new Event('change'))
+    } else if (isMerchantHost(location.hostname)) {
+      window.location.assign(merchantCheckoutUrl('pp.cwen5.com'))
     }
   }
 
@@ -331,9 +333,13 @@
   }
 
   // ── Apple Pay domain registration probe (CP3 / CP4 share the API) ──
-  function merchantCheckoutUrl() {
-    var url = new URL('https://' + state.applePayDomain + '/paypal/connected-v5/checkout-' + window.DEMO.mode)
-    url.searchParams.set('merchantId', state.merchantId)
+  function isMerchantHost(host) {
+    return host === 'cpmerchant1.cwen5.com' || host === 'cpmerchant2.cwen5.com'
+  }
+
+  function merchantCheckoutUrl(host) {
+    var url = new URL('https://' + (host || state.applePayDomain) + '/paypal/connected-v5/checkout-' + window.DEMO.mode)
+    if (state.merchantId) url.searchParams.set('merchantId', state.merchantId)
     url.searchParams.set('currency', getCurrency())
     url.searchParams.set('amount', getAmount())
     url.searchParams.set('method', state.method)
@@ -349,12 +355,18 @@
     $('applepay-domain-status').textContent = ''
     $('applepay-domain-details').hidden = true
     $('applepay-domain-response').textContent = ''
-    if (!state.applePayDomain) return false
+    if (!state.applePayDomain) {
+      if (isMerchantHost(location.hostname)) {
+        window.location.assign(merchantCheckoutUrl('pp.cwen5.com'))
+        return true
+      }
+      return false
+    }
     $('applepay-domain-name').textContent = state.applePayDomain
     var url = merchantCheckoutUrl()
     $('applepay-domain-checkout').href = url
     var host = location.hostname
-    if (host !== state.applePayDomain && (host === 'pp.cwen5.com' || host === 'cpmerchant1.cwen5.com' || host === 'cpmerchant2.cwen5.com')) {
+    if (host !== state.applePayDomain && (host === 'pp.cwen5.com' || isMerchantHost(host))) {
       setRadiosEnabled(false)
       showPlaceholder('Opening ' + state.applePayDomain + '...')
       window.location.assign(url)
@@ -1110,13 +1122,13 @@
         state.merchantGeneration++
         if (!this.value) {
           state.merchantId = ''
-          updateApplePayDomain()
           state.sdkMerchantId = ''
           state.sdkLoadingFor = ''
           state.sdkPromise = null
           clearSlots()
           setRadiosEnabled(false)
           showPlaceholder('Select a merchant first')
+          updateApplePayDomain()
           return
         }
         state.merchantId = this.value

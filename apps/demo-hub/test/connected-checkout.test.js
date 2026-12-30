@@ -98,6 +98,24 @@ test('merchant selection already on its mapped host checks domain without redire
   assert.deepEqual(h.requests, ['/domain-api?merchantId=B']);
   assert.match(h.ids['applepay-domain-status'].textContent, /Registered/);
 });
+for (const [mode, host] of [['cp3', 'cpmerchant1.cwen5.com'], ['cp4', 'cpmerchant2.cwen5.com']]) {
+  test(`${mode} clears merchant selection and returns to the partner host`, () => {
+    const h = domainHarness(host, mode, host, '');
+    assert.equal(h.updateApplePayDomain(), true);
+    const url = new URL(h.navigations[0]);
+    assert.equal(url.hostname, 'pp.cwen5.com');
+    assert.equal(url.pathname, `/paypal/connected-v5/checkout-${mode}`);
+    assert.equal(url.searchParams.has('merchantId'), false);
+    assert.equal(url.searchParams.get('currency'), 'EUR');
+    assert.equal(url.searchParams.get('amount'), '42.50');
+    assert.equal(h.requests.length, 0);
+  });
+}
+test('clearing merchant selection on partner host does not navigate', () => {
+  const h = domainHarness('pp.cwen5.com', 'cp4', '', '');
+  assert.equal(h.updateApplePayDomain(), false);
+  assert.equal(h.navigations.length, 0);
+});
 test('destination restores merchant and selected payment method from navigation URL', () => {
   const h = domainHarness('cpmerchant2.cwen5.com', 'cp3', 'cpmerchant2.cwen5.com', 'B');
   h.context.location.href += '?merchantId=B&method=googlepay';
@@ -110,6 +128,14 @@ test('destination restores merchant and selected payment method from navigation 
   assert.equal(h.state.method, 'googlepay');
   assert.equal(radio.checked, true);
   assert.equal(changed, true);
+});
+test('merchant host with an unavailable or mismatched merchant returns to partner host', () => {
+  const h = domainHarness('cpmerchant2.cwen5.com', 'cp3', 'cpmerchant2.cwen5.com', 'B');
+  h.context.location.href += '?merchantId=A';
+  h.renderMerchantSelect([{ merchant_id: 'A', tracking_id: 'first', status: 'ready', apple_pay_domain: 'cpmerchant1.cwen5.com' }]);
+  const url = new URL(h.navigations[0]);
+  assert.equal(url.hostname, 'pp.cwen5.com');
+  assert.equal(url.searchParams.has('merchantId'), false);
 });
 
 for (const failure of ['network', 'missing namespace']) {

@@ -1538,3 +1538,7 @@ instance.on("paymentOptionSelected", function (event) {
 ## 2026-12-30 — Connected-v5 商户域名自动切换
 
 选择 ready 商户时，从 `pp.cwen5.com` 或另一测试域名直接导航到所选商户的映射 Host，保留 CP3/CP4、商户、币种、金额、支付方式；到达后自动选中并检查域名注册。同 Host 切换商户无需跨域跳转，Open checkout 链接仍可使用。 新增 5 项前端模拟回归，项目测试 52/52。
+
+## 2026-12-30 — Connected-v5 商户域名退出与 Demo 导航
+
+取消选择（Select a merchant）时保留 CP3/CP4、币种与金额并返回 `pp.cwen5.com`，URL 不带 `merchantId`；商户域名仅保留已选商户的 CP3/CP4 Checkout、Connected-v5 API 和静态资源，访问其他 PayPal Demo 或无商户 Checkout 时重定向至 `pp.cwen5.com`，主页仍走 `demo.cwen5.com`。 新增 8 项回归测试，项目测试 60/60。
