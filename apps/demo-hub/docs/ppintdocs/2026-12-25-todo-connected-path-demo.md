@@ -50,3 +50,9 @@
 - [x] CP3 / CP4 无 Client Token 字段渲染的沙盒浏览器验证。
 - [x] 新增 21 项前端模拟回归；全部项目单元测试通过。
 - [ ] 最新代码部署后验证全 radio，完成真实沙盒 ACDC 交易及 Token / Auth-Assertion 探针。
+
+## Apple Pay 测试域名
+
+- [x] 文件 HTTP 路由、两域名映射、GET/POST、CP3/CP4 界面及本地回归。
+- [ ] Cloudflare DNS / origin 反向代理配置后部署，实际调用 PayPal Sandbox 域名 API。
+- [ ] 两个商户独立查询和注册，分别实际 Apple Pay 支付。

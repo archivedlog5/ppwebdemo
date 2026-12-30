@@ -1,5 +1,15 @@
 # Debug Log — demo-hub
 
+## 2026-12-30 — Apple Pay association file 请求被重定向
+
+**实际现象**：`https://pp.cwen5.com/.well-known/apple-developer-merchantid-domain-association` 返回 HTTP 302，Location 为 `https://demo.cwen5.com/`。官方 Sandbox 下载文件与仓库现有文件 SHA-256 均为 `5b972a09172f34fe71b19d306b0c0c11b2071013175063fa8f154849c099302a`，9094 bytes。
+
+**修复**：在 hostname 路由之前设置验证文件 GET，三个 PayPal host 共用文件；新 CP3/CP4 域名探针输出 API 响应和 Debug-Id。
+
+**验证**：`npm test` 47/47，新增 `test/connected-applepay-domains.test.js` 10 项覆盖三个 Host 的验证文件 HTTP 200 / 字节一致、CP3/CP4 页面、商户映射、GET/POST 请求、API 失败、未就绪商户、注册状态解析。HTTP 回归使用真实本地 Express 路由和模拟 PayPal API，未提交真实域名注册；待 DNS 与反向代理配置、部署后测试 PayPal Sandbox GET/POST 和 Apple Pay 付款。
+
+---
+
 ## 2026-12-30 — connected-v5 SDK 重试、资格判定与渲染错误
 
 **原因与修复**：共享 PayPal SDK 失败 Promise 被复用、Buttons eligibility 异常被当成 false、渲染 Promise 未捕获、缺少 CREDIT 检查，ACDC 未等待字段完成及未校验已填表单。已清理失败状态、串行重载、分阶段输出错误、独立判定 Pay Later / Credit，并启用 CardFields `getState()` 前置校验。Apple Pay 已修正非 Safari SDK 加载；Google Pay 已修正按需加载失败和 `existingPaymentMethodRequired`。

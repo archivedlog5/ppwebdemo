@@ -17,6 +17,7 @@ const {
   buildConnectedOrderBody,
 } = require("../../../config/paypal-cp");
 const C = require("../../../config/constants");
+const { TEST_DOMAINS } = require("../../../config/connected-applepay-domains");
 
 const PROVIDER = "paypal";
 const SDK = "connected-v5";
@@ -88,7 +89,8 @@ router.post("/api/checkout-cp3/create-order", async (req, res) => {
     const amountErr = C.validateAmount(amount, currency);
     if (amountErr) return res.status(400).json({ error: amountErr });
 
-    const returnUrl = `${req.protocol}://${req.get("host")}/paypal/connected-v5/checkout-cp3`;
+    const protocol = TEST_DOMAINS.includes(req.hostname) ? "https" : req.protocol;
+    const returnUrl = `${protocol}://${req.get("host")}/paypal/connected-v5/checkout-cp3`;
     const body = buildConnectedOrderBody({
       amount,
       currency,

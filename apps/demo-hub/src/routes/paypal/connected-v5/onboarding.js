@@ -11,6 +11,7 @@ const { Router } = require("express");
 const { getProduct, getProviderProducts } = require("../../../config/products");
 const { cpRequest } = require("../../../config/paypal-cp");
 const merchants = require("../../../config/connected-merchants");
+const { merchantDomain } = require("../../../config/connected-applepay-domains");
 
 const PROVIDER = "paypal";
 const SDK = "connected-v5";
@@ -296,7 +297,7 @@ router.get("/api/onboarding/status", async (req, res) => {
 
 router.get("/api/onboarding/merchants", async (req, res) => {
   try {
-    res.json({ merchants: await merchants.list() });
+    res.json({ merchants: (await merchants.list()).map(m => ({ ...m, apple_pay_domain: merchantDomain(m) })) });
   } catch (err) {
     console.error("[connected-v5/onboarding] merchants error:", err.message);
     res.status(500).json({ error: err.message });

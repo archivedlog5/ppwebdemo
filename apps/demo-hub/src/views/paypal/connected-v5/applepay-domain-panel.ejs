@@ -1,0 +1,13 @@
+<div id="applepay-domain-panel" hidden style="margin:8px 0 18px;font-size:13px">
+  <div class="field-label">Apple Pay test domain</div>
+  <div><code id="applepay-domain-name"></code> · <a id="applepay-domain-checkout" target="_blank" rel="noopener">Open checkout ↗</a></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
+    <button id="applepay-domain-check" type="button" class="pay-btn" style="width:auto;padding:0 14px">Check Domain</button>
+    <button id="applepay-domain-register" type="button" class="pay-btn pay-btn-paypal" style="width:auto;padding:0 14px">Register Domain</button>
+  </div>
+  <div id="applepay-domain-status" role="status" aria-live="polite"></div>
+  <details id="applepay-domain-details" hidden style="margin-top:8px">
+    <summary>PayPal API response</summary>
+    <pre id="applepay-domain-response" style="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  </details>
+</div>

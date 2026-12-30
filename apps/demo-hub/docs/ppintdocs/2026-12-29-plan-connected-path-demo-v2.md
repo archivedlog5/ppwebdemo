@@ -121,7 +121,7 @@
   - radio 7 项：`paypal / paylater / venmo / bcdc / acdc / applepay / googlepay`
   - SDK 动态加载：`https://www.paypal.com/sdk/js?client-id=<partnerClientId>&merchant-id=<merchantId>&components=<...>&currency=<...>`，脚本加 `data-partner-attribution-id`；切商户/切 radio 先移除旧脚本再加载；`card-fields`、`buttons`（`enable-funding=paylater,venmo`）、`applepay`、`googlepay`（额外加载 `https://pay.google.com/gp/p/js/pay.js`）
   - 每个 radio 渲染前 `isEligible()`；不可用显示 `该商户不可用：<原因>`
-  - Apple Pay 在非 `pp.cwen5.com` 域名显示提示不初始化
+  - Apple Pay 支持原 `pp.cwen5.com` 和映射后的两个测试域名，其他 host 显示提示
   - 每次响应更新 `PayPal-Debug-Id` 显示
 
 - [x] **Step 1: 写失败测试**：CP4 create-order 的 header 断言（带 `PayPal-Auth-Assertion`）、capture 的 header 断言、`buildConnectedOrderBody` 的 CP4 断言已覆盖
@@ -187,3 +187,12 @@
 - [x] `test/connected-checkout.test.js` 新增 21 项回归，`npm test` 37/37；Apple Pay / Google Pay 临时模拟回归 23/23。
 - [x] 同步需求、设计、计划、待办、进度、调试和测试记录。
 - [ ] 最新部署后 CP3/CP4 真实沙盒交易和全 radio 浏览器复测。
+
+## 追加（2026-12-30）：Apple Pay Partner 域名 API
+
+- 两个固定测试域名：`demo-20251229-001` → `cpmerchant1.cwen5.com`；后续测试商户 → `cpmerchant2.cwen5.com`。通过商户 `tracking_id` 计算映射，现有 JSON 数据无需迁移；每个商户仍独立使用 `merchantId` 作为 Auth-Assertion。
+- CP3 / CP4 商户下拉框切换时自动 `GET /paypal/connected-v5/api/applepay/domains?merchantId=...`；同时提供 Check Domain、Register Domain 按钮。注册走 `POST /paypal/connected-v5/api/applepay/domains`（body `merchantId`），成功后自动再次查询；展示 PayPal HTTP 状态、Debug-Id 和原始 JSON。服务端复用 `cpRequest`，对当前 ready 商户调用 Sandbox `/v1/customer/wallet-domains`，POST body 为 `provider_type: APPLE_PAY` + 该商户域名。CP3、CP4 均带商户 Auth-Assertion。
+- 在 `app.js` 域名重定向前直接响应 `/.well-known/apple-developer-merchantid-domain-association`，`pp.cwen5.com` 及两新域名共用已存在的 sandbox 文件，返回 HTTP 200 / `application/octet-stream`。该文件与 PayPal 官方下载内容 SHA-256 一致（9094 bytes）。原公网 pp 路径实际返回 302 到首页。
+- 两个新 host 复用原 PayPal demo 服务，Open checkout 链接保留商户参数、币种、金额；对应域名打开后自动选中该 ready 商户，Apple Pay 兼容原 pp 域名及选中商户的测试域名。新 host 的 Orders 回跳地址使用 HTTPS。
+
+**验证**：`npm test` 47/47，新增 `test/connected-applepay-domains.test.js` 10 项覆盖三个 Host 的验证文件 HTTP 200 / 字节一致、CP3/CP4 页面、商户映射、GET/POST 请求、API 失败、未就绪商户、注册状态解析。HTTP 回归使用真实本地 Express 路由和模拟 PayPal API，未提交真实域名注册；待 DNS 与反向代理配置、部署后测试 PayPal Sandbox GET/POST 和 Apple Pay 付款。

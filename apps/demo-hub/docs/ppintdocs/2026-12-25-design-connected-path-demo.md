@@ -68,7 +68,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 - radio 切换**不再重载 SDK**（同 `jssdk-v5/buttons` 一次加载多组件模式）：每个支付方式一个持久 slot，首次选中才渲染对应控件，之后只切 `hidden`；Apple SDK 在页面 head 加载；Google Pay 的 `pay.google.com` SDK 在第一次选中 Google Pay 时才加载，多个初始化共享加载 Promise。
 - 换商户才重载 SDK（`merchant-id` 在 SDK URL 里）：重载前先调用 `window.paypal.__internal_destroy__()` 销毁旧实例（否则 `paypal-buttons` custom element / zoid 监听残留导致 Bootstrap Error），再移除旧脚本、置空 `window.paypal`、加载新 SDK；清空 slots。
 - 每个 radio 首次渲染前按 SDK 能力检查资格，区分 SDK 加载、组件缺失、资格不足、检查及渲染异常；共享 SDK 失败清除 Promise 并提供重试入口。
-- Apple Pay 只能在 `pp.cwen5.com` 下用（域名证书规则）；本地 localhost 下该项显示提示。
+- Apple Pay 支持 `pp.cwen5.com` 和当前商户映射的 `cpmerchant1.cwen5.com` / `cpmerchant2.cwen5.com`；其他域名显示切换提示。
 - 页面 JS 用 IIFE，按 `window.DEMO` 读取 URL 和模式（`mode: 'cp4' | 'cp3'`），含 `inspect()` 和关键探针（前缀 `[CP-PROBE]`）。
 - 捕获成功只认 `purchase_units[0].payments.captures[0].status === 'COMPLETED'`。
 
@@ -164,3 +164,21 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 - Apple Pay 两页在 head 加载 Apple 官方 SDK，检查 API/版本/支付能力及 PayPal `config().isEligible`；Google Pay 按需加载 SDK，失败可重试，检查 `allowedPaymentMethods`、`merchantInfo` 和 `isReadyToPay().result`，不要求已保存支付方式。
 
 2026-12-30 已在部署于 `pp.cwen5.com` 的沙盒 CP3 和 CP4 页面选择 ready 商户并切至 ACDC，确认 `<script data-cp-sdk>` 无 `data-client-token`，卡号、有效期与 CVV 的 PayPal iframe 已渲染。结论仅覆盖 SDK 初始化及字段渲染。通用 v5 指南展示无 Token 的 CardFields 集成，Partner 指南示例含 Token；现阶段保留原有初始化路径和后端探针。实际 create/capture、不同商户及 CP4 Auth-Assertion 的 Token 行为仍待沙盒交易验证。参考 [v5 CardFields](https://developer.paypal.com/v5/expanded/integrate)、[Partner ACDC](https://developer.paypal.com/platforms/checkout/advanced/integrate/)。
+
+## 2026-12-30 Apple Pay Partner 域名验证
+
+- 两个固定测试域名：`demo-20251229-001` → `cpmerchant1.cwen5.com`；后续测试商户 → `cpmerchant2.cwen5.com`。通过商户 `tracking_id` 计算映射，现有 JSON 数据无需迁移；每个商户仍独立使用 `merchantId` 作为 Auth-Assertion。
+- CP3 / CP4 商户下拉框切换时自动 `GET /paypal/connected-v5/api/applepay/domains?merchantId=...`；同时提供 Check Domain、Register Domain 按钮。注册走 `POST /paypal/connected-v5/api/applepay/domains`（body `merchantId`），成功后自动再次查询；展示 PayPal HTTP 状态、Debug-Id 和原始 JSON。服务端复用 `cpRequest`，对当前 ready 商户调用 Sandbox `/v1/customer/wallet-domains`，POST body 为 `provider_type: APPLE_PAY` + 该商户域名。CP3、CP4 均带商户 Auth-Assertion。
+- 在 `app.js` 域名重定向前直接响应 `/.well-known/apple-developer-merchantid-domain-association`，`pp.cwen5.com` 及两新域名共用已存在的 sandbox 文件，返回 HTTP 200 / `application/octet-stream`。该文件与 PayPal 官方下载内容 SHA-256 一致（9094 bytes）。原公网 pp 路径实际返回 302 到首页。
+- 两个新 host 复用原 PayPal demo 服务，Open checkout 链接保留商户参数、币种、金额；对应域名打开后自动选中该 ready 商户，Apple Pay 兼容原 pp 域名及选中商户的测试域名。新 host 的 Orders 回跳地址使用 HTTPS。
+
+### 部署 / DNS
+
+在 Cloudflare 添加 `cpmerchant1`、`cpmerchant2` 的 A 记录，指向现有 `pp.cwen5.com` 的 origin（截图为 `89.117.226.18`）。两域名反向代理应转发到 demo-hub 并保留 Host，TLS 生效后验证：
+
+```bash
+curl -sS -o /dev/null -D - https://cpmerchant1.cwen5.com/.well-known/apple-developer-merchantid-domain-association
+curl -sS -o /dev/null -D - https://cpmerchant2.cwen5.com/.well-known/apple-developer-merchantid-domain-association
+```
+
+预期 HTTP 200、`Content-Type: application/octet-stream`、无 Location。打开任一 CP3/CP4 页面，选择相应商户，点击 Register Domain 后确认 HTTP 201 及后续 GET 200 / Registered。使用两商户分别测试，保留现有 pp 注册。参考 [PayPal Partner Apple Pay - Set up your testing environment](https://developer.paypal.com/platforms/checkout/apm/apple-pay#3-set-up-your-testing-environment)。

@@ -481,7 +481,7 @@
 | CP-OB3 | 未就绪状态 | 商户授权但邮箱未确认 | status=not_ready；下拉框「未就绪」组灰显 `not_ready（邮箱未确认）` | ⬜ |
 | CP4-1 | CP4 PayPal | 选 ready 商户 → PayPal radio → 付款 | create→capture 成功，`captures[0].status === 'COMPLETED'`；每个请求带 `PayPal-Auth-Assertion` + BN Code；页面显示 Debug-Id | ⬜ |
 | CP4-2 | CP4 BCDC / ACDC | 切 BCDC、ACDC 各自付款 | 走通 create→capture；ACDC 用测试卡 4032030176760800 | ⬜ |
-| CP4-3 | CP4 其余 radio | Pay Later / Venmo / Apple Pay / Google Pay | 不可用显示对应 SDK、商户或买家环境原因；可用则正常渲染（Apple Pay 仅 `pp.cwen5.com`） | ⬜ |
+| CP4-3 | CP4 其余 radio | Pay Later / Venmo / Apple Pay / Google Pay | 不可用显示对应 SDK、商户或买家环境原因；可用则正常渲染（Apple Pay 支持原 pp 及选定商户测试域名） | ⬜ |
 | CP3-1 | CP3 PayPal / BCDC / ACDC | 同 CP4 流程 | 走通；后端请求体有 `payee.merchant_id`，**没有** `PayPal-Auth-Assertion` 头 | ⬜ |
 | CP-PROBE | 探针结论 | 浏览器 Console（`[CP-PROBE]`）+ `docs/debug-log.md` | 记录 merchant-integrations 响应形状、ACDC client token 是否需要、各 radio `isEligible()` 结果 | ⬜ |
 
@@ -497,3 +497,13 @@
 | CP-E2E-20261230 | 最新代码部署后七个 radio 及真实沙盒 create/capture，含 ACDC Token 交易影响 | ⬜ 待真实交易验证 |
 
 `cd apps/demo-hub && npm test` 通过 37/37（原后端 16 项 + 新前端 21 项）；另执行两种钱包临时模拟 23/23，`node --check` 通过。CardFields 渲染观察在修复前部署页面完成，未提交支付。
+
+### Apple Pay 域名 API 测试（2026-12-30）
+
+**验证**：`npm test` 47/47，新增 `test/connected-applepay-domains.test.js` 10 项覆盖三个 Host 的验证文件 HTTP 200 / 字节一致、CP3/CP4 页面、商户映射、GET/POST 请求、API 失败、未就绪商户、注册状态解析。HTTP 回归使用真实本地 Express 路由和模拟 PayPal API，未提交真实域名注册；待 DNS 与反向代理配置、部署后测试 PayPal Sandbox GET/POST 和 Apple Pay 付款。
+
+| ID | 用例 | 期望 |
+|---|---|---|
+| CP-AP-DNS | 两新域名的 DNS、TLS、origin | 验证文件 HTTP 200、无重定向 |
+| CP-AP-API | Merchant 1/2 分别注册查询 | POST 201、GET 200 且各自包含映射的域名 |
+| CP-AP-Checkout | 各域名对应商户付款 | Merchant Validation 与 Apple Pay payment sheet 正常 |

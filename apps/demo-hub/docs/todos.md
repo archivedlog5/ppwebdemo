@@ -19,6 +19,8 @@
 - [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
 - [x] **CP-11** — SDK 加载重试、Buttons eligibility / Credit 支持、ACDC 渲染和表单校验、Apple/Google Pay 初始化优化；模拟回归和文档同步通过。
 - [x] **CP-12** — CP3 / CP4 部署沙盒无 Client Token 渲染验证。
+- [x] **CP-14** — Apple Pay 双域名关联、共享验证文件、域名 GET/POST、界面与 10 项本地测试。
+- [ ] **CP-15** — 配置 `cpmerchant1.cwen5.com` / `cpmerchant2.cwen5.com` DNS/TLS/反代并实际注册、查询验证。
 - [ ] **CP-13** — 最新部署后付款页全 radio 实测和 ACDC Token 交易阶段验证。
 - [ ] **CP-8** — 沙盒人工验证（`docs/test-cases.md` Connected Path 一节：CP4–CP7、CP-OB*、CP4-*、CP3-*、CP-PROBE）
 

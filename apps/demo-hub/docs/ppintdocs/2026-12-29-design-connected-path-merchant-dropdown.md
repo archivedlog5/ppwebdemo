@@ -36,3 +36,7 @@
 ## 2026-12-30 补充
 
 商户快速切换时按顺序加载 PayPal SDK，并忽略已经离开商户的异步结果。失败清除加载状态并提供 `Retry SDK loading`；成功或首次选中后仍按每个支付方式各自的资格检查渲染（详见 `2026-12-25-design-connected-path-demo.md`）。
+
+## Apple Pay domain probe（2026-12-30）
+
+选择商户后自动查询测试域名，首个 tracking ID 对应 `cpmerchant1.cwen5.com`，后续测试商户对应 `cpmerchant2.cwen5.com`。CP3/CP4 共用 Check Domain / Register Domain，Open checkout 进入对应域名。

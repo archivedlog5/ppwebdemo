@@ -33,6 +33,7 @@
   var state = {
     merchantId: '',
     merchantGeneration: 0,
+    applePayDomain: '',
     method: 'paypal',
     sdkMerchantId: '',   // 当前已加载 SDK 对应的商户（一个商户只加载一次全组件 SDK）
     sdkLoadingFor: '',
@@ -262,6 +263,7 @@
         opt.value = m.merchant_id
         opt.textContent = optionLabel(m)
         opt.setAttribute('data-tracking-id', m.tracking_id || '')
+        opt.setAttribute('data-applepay-domain', m.apple_pay_domain || '')
         g1.appendChild(opt)
       })
       sel.appendChild(g1)
@@ -297,6 +299,11 @@
     state.merchantId = ''
     setRadiosEnabled(false)
     showPlaceholder('Select a merchant first')
+    var requestedId = new URL(window.location.href).searchParams.get('merchantId')
+    if (ready.some(function (m) { return m.merchant_id === requestedId && m.apple_pay_domain === location.hostname })) {
+      sel.value = requestedId
+      sel.dispatchEvent(new Event('change'))
+    }
   }
 
   function loadMerchants() {
@@ -312,6 +319,69 @@
         var hint = $('merchant-hint')
         if (hint) hint.textContent = 'Failed to load merchants: ' + (err.message || String(err))
       })
+  }
+
+  // ── Apple Pay domain registration probe (CP3 / CP4 share the API) ──
+  function updateApplePayDomain() {
+    var panel = $('applepay-domain-panel')
+    if (!panel) return
+    var selected = $('merchant-select').selectedOptions[0]
+    state.applePayDomain = state.merchantId && selected ? selected.getAttribute('data-applepay-domain') || '' : ''
+    panel.hidden = !state.applePayDomain
+    $('applepay-domain-status').textContent = ''
+    $('applepay-domain-details').hidden = true
+    $('applepay-domain-response').textContent = ''
+    if (!state.applePayDomain) return
+    $('applepay-domain-name').textContent = state.applePayDomain
+    var url = new URL('https://' + state.applePayDomain + '/paypal/connected-v5/checkout-' + window.DEMO.mode)
+    url.searchParams.set('merchantId', state.merchantId)
+    url.searchParams.set('currency', getCurrency())
+    url.searchParams.set('amount', getAmount())
+    $('applepay-domain-checkout').href = url.toString()
+    inspectApplePayDomain(false)
+  }
+
+  async function inspectApplePayDomain(register) {
+    if (!state.merchantId || !state.applePayDomain) return
+    var generation = state.merchantGeneration
+    var merchantId = state.merchantId
+    var endpoint = window.DEMO.urls.applePayDomains
+    var status = $('applepay-domain-status')
+    var checkButton = $('applepay-domain-check')
+    var registerButton = $('applepay-domain-register')
+    var responses = {}
+    checkButton.disabled = registerButton.disabled = true
+    status.textContent = register ? 'Registering domain...' : 'Checking domain...'
+    try {
+      if (register) {
+        var registration = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ merchantId: merchantId }),
+        })
+        responses.register = await registration.json()
+        if (state.merchantGeneration !== generation) return
+        showDebug(responses.register.debugId)
+        if (!registration.ok) throw new Error('Register HTTP ' + (responses.register.apiStatus || registration.status) + ' · ' + (responses.register.error || 'Request failed'))
+      }
+      var check = await fetch(endpoint + '?merchantId=' + encodeURIComponent(merchantId))
+      responses.check = await check.json()
+      if (state.merchantGeneration !== generation) return
+      showDebug(responses.check.debugId)
+      if (!check.ok) throw new Error('Check HTTP ' + (responses.check.apiStatus || check.status) + ' · ' + (responses.check.error || 'Request failed'))
+      var registered = responses.check.registered
+      var label = registered === true ? 'Registered' : registered === false ? 'Not registered' : 'Registration status unknown — inspect API response'
+      status.textContent = (register ? 'Register HTTP ' + responses.register.apiStatus + ' · ' : '') +
+        'Check HTTP ' + responses.check.apiStatus + ' · ' + label
+    } catch (err) {
+      if (state.merchantGeneration === generation) status.textContent = 'Apple Pay domain API error: ' + (err.message || String(err))
+    } finally {
+      if (state.merchantGeneration === generation) {
+        $('applepay-domain-response').textContent = JSON.stringify(responses, null, 2)
+        $('applepay-domain-details').hidden = Object.keys(responses).length === 0
+        checkButton.disabled = registerButton.disabled = false
+      }
+    }
   }
 
   // ── SDK 加载（切换商户时重载，失败可重试）─────────────────────────────
@@ -712,11 +782,11 @@
     return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
   }
 
-  // ── Apple Pay（仅 pp.cwen5.com）──────────────────────────────────────
+  // ── Apple Pay（旧 pp 域名及当前商户的测试域名）────────────────────────
   function renderApplePay(slot) {
     var unavailablePrefix = 'Apple Pay unavailable: '
-    if (location.hostname !== 'pp.cwen5.com') {
-      showUnavailable('only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')', slot, unavailablePrefix)
+    if (location.hostname !== 'pp.cwen5.com' && location.hostname !== state.applePayDomain) {
+      showUnavailable('use the selected merchant domain ' + (state.applePayDomain || 'pp.cwen5.com') + ' (current host: ' + location.hostname + ')', slot, unavailablePrefix)
       return
     }
     if (!window.customElements || !window.customElements.get('apple-pay-button')) {
@@ -1016,6 +1086,7 @@
         state.merchantGeneration++
         if (!this.value) {
           state.merchantId = ''
+          updateApplePayDomain()
           state.sdkMerchantId = ''
           state.sdkLoadingFor = ''
           state.sdkPromise = null
@@ -1025,6 +1096,7 @@
           return
         }
         state.merchantId = this.value
+        updateApplePayDomain()
         state.sdkMerchantId = ''
         state.sdkLoadingFor = ''
         state.sdkPromise = null
@@ -1034,6 +1106,11 @@
         renderCurrentMethod()
       })
     }
+
+    var checkDomain = $('applepay-domain-check')
+    var registerDomain = $('applepay-domain-register')
+    if (checkDomain) checkDomain.addEventListener('click', function () { inspectApplePayDomain(false) })
+    if (registerDomain) registerDomain.addEventListener('click', function () { inspectApplePayDomain(true) })
 
     var radios = document.querySelectorAll('input[name="payment-method"]')
     for (var i = 0; i < radios.length; i++) {

@@ -64,3 +64,9 @@ Progressive 接入、Casual 卖家、Partner Fee、延迟打款、Vault（mercha
 - [ ] 最新部署后逐项浏览器验收及沙盒交易。
 
 模拟回归与真实页面 Token 初始化证据见 `../test-cases.md`。
+
+## Apple Pay 域名验证补充（2026-12-30）
+
+- [x] 两个测试商户关联不同测试域名，CP3/CP4 可共用文件并调用查询/注册 API。
+- [x] 三个 host 返回官方验证文件；GET/POST 的请求、状态和 Debug-Id 可检查。
+- [ ] DNS、反向代理配置、部署及真实 PayPal Sandbox 注册/查询与付款验收。

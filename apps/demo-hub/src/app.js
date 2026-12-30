@@ -6,12 +6,18 @@ const fs = require("fs");
 ///
 const path = require("path");
 const { loadProductConfig } = require("./config/products");
+const { TEST_DOMAINS } = require("./config/connected-applepay-domains");
 
 const app = express();
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(express.urlencoded({ extended: true }));
+// PayPal Sandbox association file must be served directly before hostname redirects.
+app.get('/.well-known/apple-developer-merchantid-domain-association', (req, res, next) => {
+  if (req.hostname !== 'pp.cwen5.com' && !TEST_DOMAINS.includes(req.hostname)) return next();
+  res.type('application/octet-stream').sendFile(path.join(__dirname, '../.well-known/apple-developer-merchantid-domain-association'), { dotfiles: 'allow' });
+});
 app.use(express.static(path.join(__dirname, "public")));
 
 const v5 = "/paypal/jssdk-v5";
@@ -34,7 +40,7 @@ app.use(function (req, res, next) {
   }
 
   // pp.cwen5.com → 只服务 PayPal + 静态资源
-  if (host === 'pp.cwen5.com') {
+  if (host === 'pp.cwen5.com' || TEST_DOMAINS.includes(host)) {
     if (!p.startsWith('/paypal') && !isAsset(p)) return res.redirect(302, 'https://demo.cwen5.com/')
     return next()
   }
@@ -110,6 +116,7 @@ app.use(v6, require('./routes/paypal/jssdk-v6/vault-acdc-with-purchase'))
 // ── PayPal Connected Path (PPCP) connected-v5 ───────────────────────
 const cp = '/paypal/connected-v5'
 app.use(cp, require('./routes/paypal/connected-v5/onboarding'))
+app.use(cp, require('./routes/paypal/connected-v5/applepay-domains'))
 app.use(cp, require('./routes/paypal/connected-v5/checkout-cp4'))
 app.use(cp, require('./routes/paypal/connected-v5/checkout-cp3'))
 

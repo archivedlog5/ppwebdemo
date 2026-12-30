@@ -1,0 +1,117 @@
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+
+process.env.SUPABASE_URL = 'http://localhost:54321';
+process.env.SUPABASE_SERVICE_KEY = 'test-service-key';
+process.env.PAYPAL_API_BASE = 'https://api-m.sandbox.paypal.com';
+
+const merchants = require('../src/config/connected-merchants');
+const cp = require('../src/config/paypal-cp');
+const { TEST_DOMAINS, merchantDomain, isRegistered } = require('../src/config/connected-applepay-domains');
+const records = [
+  { tracking_id: 'demo-20251229-001', merchant_id: 'A', status: 'ready' },
+  { tracking_id: 'demo-20251230-002', merchant_id: 'B', status: 'ready' },
+  { tracking_id: 'pending', merchant_id: 'P', status: 'pending' },
+];
+merchants.findByMerchantId = async id => records.find(m => m.merchant_id === id);
+merchants.list = async () => records;
+const calls = [];
+const registered = new Map();
+cp.cpRequest = async (url, opts) => {
+  calls.push({ url, ...opts });
+  if (opts.merchantId === 'B' && opts.method === 'POST') {
+    return { ok: false, status: 422, data: { message: 'Test domain validation failed' }, debugId: 'debug-b' };
+  }
+  if (opts.method === 'POST') {
+    registered.set(opts.merchantId, opts.body.domain.name);
+    return { ok: true, status: 201, data: opts.body, debugId: 'debug-post' };
+  }
+  const domain = registered.get(opts.merchantId);
+  return { ok: true, status: 200, data: { wallet_domains: domain ? [{ provider_type: 'APPLE_PAY', domain_name: domain }] : [] }, debugId: 'debug-get' };
+};
+
+const { app } = require('../src/app');
+let server;
+before(async () => {
+  await new Promise((resolve, reject) => { server = app.listen(0, '127.0.0.1', resolve); server.once('error', reject); });
+});
+after(async () => {
+  require('../src/config/supabase-keepalive').stopKeepAlive();
+  if (server) await new Promise(resolve => server.close(resolve));
+});
+
+function request(host, url, options = {}) {
+  return new Promise((resolve, reject) => {
+    const body = options.body ? JSON.stringify(options.body) : undefined;
+    const req = http.request({ hostname: '127.0.0.1', port: server.address().port, path: url, method: options.method || 'GET', headers: { Host: host, ...(body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } : {}) } }, res => {
+      const chunks = [];
+      res.on('data', chunk => chunks.push(chunk));
+      res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks) }));
+    });
+    req.on('error', reject);
+    req.end(body);
+  });
+}
+const prefix = '/paypal/connected-v5';
+const endpoint = prefix + '/api/applepay/domains';
+const association = '/.well-known/apple-developer-merchantid-domain-association';
+const json = response => JSON.parse(response.body.toString());
+
+for (const host of ['pp.cwen5.com', ...TEST_DOMAINS]) {
+  test(`${host} serves the same exact sandbox association file without redirect`, async () => {
+    const result = await request(host, association);
+    assert.equal(result.status, 200);
+    assert.equal(result.headers['content-type'], 'application/octet-stream');
+    assert.deepEqual(result.body, fs.readFileSync(path.join(__dirname, '../.well-known/apple-developer-merchantid-domain-association')));
+  });
+}
+for (const [mode, host] of [['cp3', TEST_DOMAINS[0]], ['cp4', TEST_DOMAINS[1]]]) {
+  test(`${mode} checkout on merchant host includes the domain probe`, async () => {
+    const result = await request(host, prefix + '/checkout-' + mode);
+    assert.equal(result.status, 200);
+    assert.match(result.body.toString(), /id="applepay-domain-panel"/);
+    assert.match(result.body.toString(), /\/api\/applepay\/domains/);
+  });
+}
+test('merchant list gives existing and subsequent merchants the assigned domains', async () => {
+  const result = await request('pp.cwen5.com', prefix + '/api/onboarding/merchants');
+  assert.equal(result.status, 200);
+  assert.equal(json(result).merchants[0].apple_pay_domain, TEST_DOMAINS[0]);
+  assert.equal(json(result).merchants[1].apple_pay_domain, TEST_DOMAINS[1]);
+  assert.equal(merchantDomain(records[1]), TEST_DOMAINS[1]);
+});
+test('register and query use merchant-specific Auth Assertion inputs and server-selected domains', async () => {
+  const beforeRegister = await request('pp.cwen5.com', endpoint + '?merchantId=A');
+  assert.equal(json(beforeRegister).registered, false);
+  const registration = await request('pp.cwen5.com', endpoint, { method: 'POST', body: { merchantId: 'A', domain: 'ignored.example' } });
+  assert.equal(registration.status, 201);
+  assert.equal(json(registration).debugId, 'debug-post');
+  assert.deepEqual(calls.at(-1), { url: '/v1/customer/wallet-domains', method: 'POST', merchantId: 'A', body: { provider_type: 'APPLE_PAY', domain: { name: TEST_DOMAINS[0] } } });
+  const afterRegister = await request(TEST_DOMAINS[0], endpoint + '?merchantId=A');
+  assert.equal(json(afterRegister).registered, true);
+  const other = await request(TEST_DOMAINS[1], endpoint + '?merchantId=B');
+  assert.equal(json(other).registered, false);
+  assert.deepEqual(calls.at(-1), { url: '/v1/customer/wallet-domains', method: 'GET', merchantId: 'B' });
+});
+test('registration failure reports PayPal HTTP status, raw response and debug ID', async () => {
+  const result = await request('pp.cwen5.com', endpoint, { method: 'POST', body: { merchantId: 'B' } });
+  assert.equal(result.status, 422);
+  assert.equal(json(result).debugId, 'debug-b');
+  assert.equal(json(result).domain, TEST_DOMAINS[1]);
+  assert.deepEqual(calls.at(-1).body.domain, { name: TEST_DOMAINS[1] });
+});
+test('missing and not-ready merchants never call PayPal', async () => {
+  const count = calls.length;
+  assert.equal((await request('pp.cwen5.com', endpoint)).status, 400);
+  assert.equal((await request('pp.cwen5.com', endpoint + '?merchantId=P')).status, 400);
+  assert.equal(calls.length, count);
+});
+test('wallet domain matching handles nested response and ambiguous results', () => {
+  assert.equal(isRegistered({ wallet_domains: [{ provider_type: 'APPLE_PAY', domain: { name: TEST_DOMAINS[0] } }] }, TEST_DOMAINS[0]), true);
+  assert.equal(isRegistered({ wallet_domains: [{ provider_type: 'GOOGLE_PAY', domain_name: TEST_DOMAINS[0] }] }, TEST_DOMAINS[0]), false);
+  assert.equal(isRegistered({ wallet_domains: [], total_pages: 2 }, TEST_DOMAINS[0]), null);
+  assert.equal(isRegistered({}, TEST_DOMAINS[0]), null);
+});
