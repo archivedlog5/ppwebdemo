@@ -164,14 +164,14 @@
     if (ph) ph.style.display = 'none'
   }
 
-  function showUnavailable(reason, slot) {
+  function showUnavailable(reason, slot, prefix) {
     console.warn('[CP-PROBE] unavailable:', reason)
     var host = slot || $('payment-container')
     if (!host) return
     host.innerHTML = ''
     var p = document.createElement('p')
     p.style.cssText = 'color:var(--fg-muted);font-size:13px;text-align:center;margin:24px 0'
-    p.textContent = 'Unavailable for this merchant: ' + reason
+    p.textContent = (prefix || 'Unavailable for this merchant: ') + reason
     host.appendChild(p)
   }
 
@@ -626,16 +626,29 @@
 
   // ── Apple Pay（仅 pp.cwen5.com）──────────────────────────────────────
   function renderApplePay(slot) {
+    var unavailablePrefix = 'Apple Pay unavailable: '
     if (location.hostname !== 'pp.cwen5.com') {
-      showUnavailable('Apple Pay is only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')', slot)
+      showUnavailable('only supported on the pp.cwen5.com domain (current host: ' + location.hostname + ')', slot, unavailablePrefix)
+      return
+    }
+    if (!window.customElements || !window.customElements.get('apple-pay-button')) {
+      showUnavailable('Apple Pay SDK was not loaded or initialized', slot, unavailablePrefix)
       return
     }
     if (!window.ApplePaySession) {
-      showUnavailable('Apple Pay unavailable: this browser does not support ApplePaySession (requires Safari)', slot)
+      showUnavailable('Apple Pay JS API is unavailable (ApplePaySession missing)', slot, unavailablePrefix)
+      return
+    }
+    if (!window.ApplePaySession.supportsVersion(4)) {
+      showUnavailable('Apple Pay session version 4 is unsupported', slot, unavailablePrefix)
+      return
+    }
+    if (!window.ApplePaySession.canMakePayments()) {
+      showUnavailable('this device or browser cannot make Apple Pay payments', slot, unavailablePrefix)
       return
     }
     if (!window.paypal.Applepay) {
-      showUnavailable('Apple Pay unavailable: PayPal SDK did not provide the Applepay component', slot)
+      showUnavailable('PayPal SDK did not provide the Applepay component', slot, unavailablePrefix)
       return
     }
     slot.innerHTML = '<div id="applepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Apple Pay...</span></div>'
@@ -644,6 +657,10 @@
     applepay.config().then(function (config) {
       if (!slot.isConnected) return
       inspect('applepay.config()', config)
+      if (!config || config.isEligible !== true) {
+        showUnavailable('merchant is not eligible for Apple Pay', slot, unavailablePrefix)
+        return
+      }
       state.applepayInstance = applepay
       state.applepayConfig = config
       var el = $('applepay-button-container')
@@ -660,7 +677,7 @@
       el.appendChild(btn)
     }).catch(function (err) {
       if (!slot.isConnected) return
-      showResult('✗ Apple Pay config error: ' + (err.message || String(err)), 'error')
+      showUnavailable('PayPal Apple Pay config error: ' + (err.message || String(err)), slot, unavailablePrefix)
     })
   }
 

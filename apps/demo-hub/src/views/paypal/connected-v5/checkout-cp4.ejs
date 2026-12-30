@@ -1,6 +1,7 @@
 <%- include('../../partials/header', {
   title, provider, sdkVersion, currentProductKey, currentSdkVersion,
-  sidebarProducts, showSidebar
+  sidebarProducts, showSidebar,
+  extraScripts: [{ url: 'https://applepay.cdn-apple.com/jsapi/1.latest/apple-pay-sdk.js' }]
 }) %>
 
 <div class="sandbox-page">
