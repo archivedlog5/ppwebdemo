@@ -95,7 +95,7 @@
     if (!val || isNaN(num) || !/^\d+(\.\d{1,2})?$/.test(val)) {
       err = 'Please enter a valid number'
     } else if (num <= 2) {
-      err = 'Amount must exceed the 2.00 USD platform fee'
+      err = 'Amount must exceed the ' + (zd ? '2' : '2.00') + ' ' + cur + ' platform fee'
     } else if (num > MAX_AMOUNT) {
       err = 'Maximum amount is ' + MAX_AMOUNT.toLocaleString()
     } else if (zd && val.indexOf('.') !== -1 && parseFloat(val) !== Math.round(parseFloat(val))) {
@@ -119,6 +119,7 @@
       var amtInput = $('demo-amount')
       var url = new URL(window.location.href)
       url.searchParams.set('currency', this.value)
+      url.searchParams.set('disbursementMode', getDisbursementMode())
       if (amtInput) url.searchParams.set('amount', amtInput.value.trim())
       window.location.replace(url.toString())
     })

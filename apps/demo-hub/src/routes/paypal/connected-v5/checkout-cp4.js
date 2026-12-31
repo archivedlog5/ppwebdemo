@@ -52,7 +52,7 @@ const router = Router();
 
 router.get("/checkout-cp4", (req, res) => {
   const product = getProduct(PROVIDER, SDK, KEY);
-  const currency = "USD";
+  const currency = C.SUPPORTED_CURRENCIES.includes(req.query.currency) ? req.query.currency : C.DEFAULT_CURRENCY;
   const disbursementMode = req.query.disbursementMode === "DELAYED" ? "DELAYED" : "INSTANT";
   res.render("paypal/connected-v5/checkout-cp4", {
     title: product?.displayName ?? "Connected Path · CP4",
@@ -66,6 +66,8 @@ router.get("/checkout-cp4", (req, res) => {
     bnCode: process.env.PAYPAL_CP_BN_CODE || "",
     defaultAmount: req.query.amount || C.DEFAULT_AMOUNT,
     currency,
+    currencies: C.SUPPORTED_CURRENCIES,
+    platformFee: `${C.isZeroDecimal(currency) ? "2" : "2.00"} ${currency}`,
     disbursementMode,
     ...sandboxDemoData(),
   });
@@ -77,21 +79,25 @@ router.post("/api/checkout-cp4/create-order", async (req, res) => {
     const merchantId = body0.merchantId;
     const paymentMethod = body0.paymentMethod;
     const amount = body0.amount || C.DEFAULT_AMOUNT;
-    const currency = body0.currency || "USD";
+    const currency = body0.currency || C.DEFAULT_CURRENCY;
     const disbursementMode = body0.disbursementMode ?? "INSTANT";
 
     if (!merchantId) return res.status(400).json({ error: "merchantId required" });
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ error: "Invalid paymentMethod" });
     }
-    if (currency !== "USD") return res.status(400).json({ error: "Fixed 2.00 USD platform fee requires a USD order" });
+    if (!C.SUPPORTED_CURRENCIES.includes(currency)) return res.status(400).json({ error: "Unsupported currency" });
     if (!["INSTANT", "DELAYED"].includes(disbursementMode)) {
       return res.status(400).json({ error: "Invalid disbursement mode" });
     }
     const amountErr = C.validateAmount(amount, currency);
     if (amountErr) return res.status(400).json({ error: amountErr });
     if (!/^\d+(\.\d{1,2})?$/.test(String(amount)) || Number(amount) <= 2) {
-      return res.status(400).json({ error: "Order amount must exceed the 2.00 USD platform fee and have at most two decimal places" });
+      return res.status(400).json({ error: `Order amount must exceed the ${C.isZeroDecimal(currency) ? "2" : "2.00"} ${currency} platform fee and have at most two decimal places` });
+    }
+
+    if (C.isZeroDecimal(currency) && !Number.isInteger(Number(amount))) {
+      return res.status(400).json({ error: `${currency} does not support decimal amounts` });
     }
 
     const protocol = TEST_DOMAINS.includes(req.hostname) ? "https" : req.protocol;

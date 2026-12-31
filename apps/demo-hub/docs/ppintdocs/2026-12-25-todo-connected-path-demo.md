@@ -29,7 +29,7 @@
 - [x] `partner.js` 站内注册（弹窗）：onboarding 页 action_url 区新增「Sign up for PayPal」链接（`data-paypal-button="true"` + `target="PPFrame"` + `displayMode=minibrowser`，页面加载 partner.js）— 2026-12-29 已做
 
 ### 收款能力
-- [x] Partner Fee（CP3/CP4 固定 `platform_fees` 2.00 USD，模拟 API 测试通过；真实沙盒待验证）
+- [x] Partner Fee（CP3/CP4 固定 `platform_fees` 金额 2，币种跟随订单（默认 2.00 USD），模拟 API 测试通过；真实沙盒待验证）
 - [x] 延迟打款（选择 INSTANT/DELAYED，capture 后手动 Referenced Payout，Onboarding 可申请 `DELAY_FUNDS_DISBURSEMENT`；模拟 API 测试通过，真实沙盒待验证）
 - [ ] Vault：merchant 级（CP4，`usage_type = MERCHANT`）和 platform 级（CP3，`usage_type = PLATFORM`）；需要 `VAULT`、`BILLING_AGREEMENT`、`ADVANCED_VAULTING`
 - [ ] APM（iDEAL、Bancontact、BLIK 等）和 PUI

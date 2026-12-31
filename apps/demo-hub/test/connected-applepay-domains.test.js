@@ -251,22 +251,31 @@ test('onboarding shows four product checkboxes and forwards only selected produc
 
 
 for (const mode of ['cp3', 'cp4']) {
-  test(`${mode} creates instant and delayed orders with server-fixed USD fee and disburses captured funds`, async () => {
+  test(`${mode} creates instant and delayed orders with a fixed fee in the order currency and disburses captured funds`, async () => {
     const root = prefix + '/api/checkout-' + mode;
     const page = await request('pp.cwen5.com', prefix + '/checkout-' + mode + '?disbursementMode=DELAYED');
     assert.match(page.body.toString(), /id="platform-fee"[^>]+value="2.00 USD" readonly/);
     assert.match(page.body.toString(), /value="DELAYED" selected/);
     assert.match(page.body.toString(), /id="disburse-money"/);
+    assert.match(page.body.toString(), /<select id="demo-currency" class="currency-select" aria-label="Select currency">/);
+    for (const [currency, value] of [['EUR', '2.00'], ['JPY', '2'], ['GBP', '2.00']]) {
+      const selected = await request('pp.cwen5.com', prefix + '/checkout-' + mode + '?currency=' + currency + '&disbursementMode=DELAYED');
+      assert.match(selected.body.toString(), new RegExp(`value="${currency}" selected`));
+      assert.match(selected.body.toString(), new RegExp(`id="platform-fee"[^>]+value="${value} ${currency}" readonly`));
+    }
     for (const disbursementMode of ['INSTANT', 'DELAYED']) {
-      const result = await request('pp.cwen5.com', root + '/create-order', { method: 'POST', body: { merchantId: 'A', amount: '100.00', currency: 'USD', paymentMethod: 'paypal', disbursementMode, platform_fees: [{ amount: { value: '99.00' } }] } });
-      assert.equal(result.status, 200);
-      const call = calls.at(-1);
-      assert.equal(call.merchantId, mode === 'cp4' ? 'A' : undefined);
-      assert.deepEqual(call.body.purchase_units[0].payee, mode === 'cp3' ? { merchant_id: 'A' } : undefined);
-      assert.deepEqual(call.body.purchase_units[0].payment_instruction, { disbursement_mode: disbursementMode, platform_fees: [{ amount: { currency_code: 'USD', value: '2.00' } }] });
+      for (const [currency, value] of [['USD', '2.00'], ['EUR', '2.00'], ['JPY', '2'], ['GBP', '2.00']]) {
+        const result = await request('pp.cwen5.com', root + '/create-order', { method: 'POST', body: { merchantId: 'A', amount: '100.00', currency, paymentMethod: 'paypal', disbursementMode, platform_fees: [{ amount: { currency_code: 'USD', value: '99.00' } }] } });
+        assert.equal(result.status, 200);
+        const call = calls.at(-1);
+        assert.equal(call.merchantId, mode === 'cp4' ? 'A' : undefined);
+        assert.deepEqual(call.body.purchase_units[0].payee, mode === 'cp3' ? { merchant_id: 'A' } : undefined);
+        assert.equal(call.body.purchase_units[0].amount.currency_code, currency);
+        assert.deepEqual(call.body.purchase_units[0].payment_instruction, { disbursement_mode: disbursementMode, platform_fees: [{ amount: { currency_code: currency, value } }] });
+      }
     }
     const count = calls.length;
-    for (const invalid of [{ currency: 'EUR' }, { amount: '2.00' }, { disbursementMode: 'OTHER' }]) {
+    for (const invalid of [{ currency: 'INVALID' }, { currency: 'JPY', amount: '100.50' }, { amount: '2.00' }, { disbursementMode: 'OTHER' }]) {
       const result = await request('pp.cwen5.com', root + '/create-order', { method: 'POST', body: { merchantId: 'A', amount: '100.00', currency: 'USD', paymentMethod: 'paypal', ...invalid } });
       assert.equal(result.status, 400);
     }

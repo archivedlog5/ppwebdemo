@@ -21,8 +21,10 @@
       </div>
       <div class="currency-group">
         <label class="field-label" for="demo-currency">Currency</label>
-        <select id="demo-currency" class="currency-select" aria-label="Order currency" disabled>
-          <option value="USD" selected>USD</option>
+        <select id="demo-currency" class="currency-select" aria-label="Select currency">
+          <% currencies.forEach(function(c) { %>
+            <option value="<%= c %>" <%= currency === c ? 'selected' : '' %>><%= c %></option>
+          <% }) %>
         </select>
       </div>
       <div class="amount-group">
@@ -44,10 +46,10 @@
       </div>
       <div class="currency-group">
         <label class="field-label" for="platform-fee">Platform fee</label>
-        <input id="platform-fee" class="field-host" value="2.00 USD" readonly style="width:140px;padding:12px;color:var(--fg)" />
+        <input id="platform-fee" class="field-host" value="<%= platformFee %>" readonly style="width:140px;padding:12px;color:var(--fg)" />
       </div>
     </div>
-    <p style="font-size:12px;color:var(--fg-muted);margin:0 0 12px">INSTANT releases funds on capture. DELAYED allows you to release funds later. The fixed USD fee requires a USD order.</p>
+    <p style="font-size:12px;color:var(--fg-muted);margin:0 0 12px">INSTANT releases funds on capture. DELAYED allows you to release funds later. The platform fee is fixed at 2 in the order currency.</p>
     <div id="merchant-hint" style="font-size:12px;color:var(--fg-muted);margin:-6px 0 8px"></div>
     <%- include('./applepay-domain-panel') %>
     <div class="amount-error" id="amount-error" role="alert"></div>

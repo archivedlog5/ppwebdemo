@@ -130,6 +130,17 @@ test("buildConnectedOrderBody: CP3/CP4 的各支付方式生成唯一 UUID invoi
   }
 });
 
+test("platform fee follows every supported order currency and uses correct precision", () => {
+  const C = require("../src/config/constants");
+  for (const mode of ["cp3", "cp4"]) {
+    for (const currency of C.SUPPORTED_CURRENCIES) {
+      const unit = cp.buildConnectedOrderBody({ amount: "100", currency, mode, merchantId: "M1", paymentMethod: "paypal" }).purchase_units[0];
+      assert.equal(unit.amount.currency_code, currency);
+      assert.deepEqual(unit.payment_instruction.platform_fees, [{ amount: { currency_code: currency, value: C.isZeroDecimal(currency) ? "2" : "2.00" } }]);
+    }
+  }
+});
+
 test("buildConnectedOrderBody: acdc 带 payment_source.card", () => {
   const body = cp.buildConnectedOrderBody({
     amount: "10.00",

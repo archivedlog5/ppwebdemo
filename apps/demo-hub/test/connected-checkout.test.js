@@ -417,3 +417,34 @@ test('delayed checkout sends selected mode, fills captured order and manually re
   h.showDisbursementPanel();
   assert.equal(ids['disbursement-panel'].hidden, true);
 });
+
+
+test('currency selector preserves the delayed mode and other checkout query parameters', () => {
+  const listeners = [];
+  const currency = element('select');
+  currency.value = 'USD';
+  const amount = element('input');
+  amount.value = '42.50';
+  const mode = element('select');
+  mode.value = 'DELAYED';
+  const urls = [];
+  const context = {
+    URL,
+    document: {
+      addEventListener(type, listener) { listeners.push(listener); },
+      getElementById(id) { return { 'demo-currency': currency, 'demo-amount': amount, 'disbursement-mode': mode }[id]; },
+    },
+    location: { href: 'https://cpmerchant1.cwen5.com/paypal/connected-v5/checkout-cp4?merchantId=A&method=applepay', replace: url => urls.push(url) },
+  };
+  context.window = context;
+  vm.runInNewContext(checkout, context);
+  listeners[0]();
+  currency.value = 'EUR';
+  currency.events.change.call(currency);
+  const url = new URL(urls[0]);
+  assert.equal(url.searchParams.get('currency'), 'EUR');
+  assert.equal(url.searchParams.get('amount'), '42.50');
+  assert.equal(url.searchParams.get('disbursementMode'), 'DELAYED');
+  assert.equal(url.searchParams.get('merchantId'), 'A');
+  assert.equal(url.searchParams.get('method'), 'applepay');
+});

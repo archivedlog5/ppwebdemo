@@ -536,4 +536,4 @@
 
 - [x] Get Referral Data：使用保存的 URL-encoded ID、HTTP 200 原始响应和 Debug-Id、缺失 ID / 商户 / 上游错误、前端按钮显示与查询结果（3 项新增回归）。真实 Sandbox GET 对 `demo-20251229-001` 返回 200，ID 和 tracking_id 匹配；Debug-Id `f910225e5c6ba`。
 
-- [x] CP3/CP4 放款模式与平台费：订单默认 INSTANT，选择 DELAYED，所有七种支付方式固定 2.00 USD；拒绝其他币种、金额不足和无效模式；GET Order 校验商户、DELAYED 和 completed capture 后使用 Capture ID 发起 Referenced Payout，显示 Debug-Id 与原始响应；同一 capture 重试使用固定 Request-ID。前端 DELAYED capture 后预填 Order ID，用户手动点击放款。84 项本地测试通过，PayPal 请求使用模拟响应，真实沙盒待验证。
+- [x] CP3/CP4 放款模式与平台费：订单默认 INSTANT，选择 DELAYED，所有七种支付方式固定费用金额 2，币种跟随订单（默认 2.00 USD）；覆盖 30 种支持币种、零小数币种、币种切换保留放款模式；拒绝无效币种、金额不足和无效模式；GET Order 校验商户、DELAYED 和 completed capture 后使用 Capture ID 发起 Referenced Payout，显示 Debug-Id 与原始响应；同一 capture 重试使用固定 Request-ID。前端 DELAYED capture 后预填 Order ID，用户手动点击放款。86 项本地测试通过，PayPal 请求使用模拟响应，真实沙盒待验证。

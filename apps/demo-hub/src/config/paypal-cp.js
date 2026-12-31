@@ -170,7 +170,7 @@ function snakeBillingAddress(ba = {}) {
 function buildConnectedOrderBody(opts) {
   const {
     amount,
-    currency,
+    currency: requestedCurrency,
     paymentMethod,
     merchantId,
     mode,
@@ -182,12 +182,13 @@ function buildConnectedOrderBody(opts) {
     disbursementMode = "INSTANT",
   } = opts;
 
+  const currency = C.SUPPORTED_CURRENCIES.includes(requestedCurrency) ? requestedCurrency : C.DEFAULT_CURRENCY;
   const purchaseUnit = {
     invoice_id: crypto.randomUUID(),
     custom_id: `connected-v5:${mode}:${merchantId}:${paymentMethod}`,
     payment_instruction: {
       disbursement_mode: disbursementMode,
-      platform_fees: [{ amount: { currency_code: "USD", value: "2.00" } }],
+      platform_fees: [{ amount: { currency_code: currency, value: C.isZeroDecimal(currency) ? "2" : "2.00" } }],
     },
   };
   if (mode === "cp3") {
