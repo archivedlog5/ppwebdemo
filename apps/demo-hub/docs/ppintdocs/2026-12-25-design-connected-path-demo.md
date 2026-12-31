@@ -103,6 +103,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 - `PayPal-Request-ID` 每次请求生成 UUID。
 - 币种白名单和零小数位货币取整沿用现有规则。
 - 创建订单带行项目（沿用 `C.DEMO_ITEM`），让 PayPal 结账页完整展示。
+- CP3、CP4 的所有七种支付方式共用 `purchase_units[0].invoice_id`（每次 Create Order 生成 UUID v4）与 `custom_id`（`connected-v5:<mode>:<merchantId>:<paymentMethod>`），用于订单跟踪与对账。
 - buttons 类（`paypal` / `paylater` / `bcdc`）的 create-order body 带 `payment_source.paypal = { ...SANDBOX_BUYER, experience_context: EXPERIENCE_CONTEXT }`：预填买家 name / address / email / phone（PayPal 结账页与 BCDC 展开卡表单的 Billing address 预填）；`venmo` 不带 `payment_source`。
 - 错误响应原样透传（含 `debug_id`），前端展示，不吞掉。
 

@@ -1546,3 +1546,7 @@ instance.on("paymentOptionSelected", function (event) {
 ## 2026-12-30 — Apple Pay 域名查询 page_size
 
 GET `/v1/customer/wallet-domains?page_size=50`；CP3/CP4 共享查询响应及 UI 显示，POST 注册路径保持不变。
+
+## 2026-12-30 — Connected-v5 Create Order 对账字段
+
+所有 CP3/CP4 支付方式的 `purchase_units[0]` 新增 UUID v4 `invoice_id` 及 `custom_id=connected-v5:<mode>:<merchantId>:<paymentMethod>`。

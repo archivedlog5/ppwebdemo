@@ -181,7 +181,10 @@ function buildConnectedOrderBody(opts) {
     email,
   } = opts;
 
-  const purchaseUnit = {};
+  const purchaseUnit = {
+    invoice_id: crypto.randomUUID(),
+    custom_id: `connected-v5:${mode}:${merchantId}:${paymentMethod}`,
+  };
   if (mode === "cp3") {
     purchaseUnit.payee = { merchant_id: merchantId };
   }

@@ -523,3 +523,5 @@
 - [x] 项目测试 60/60，部署后实际浏览器导航待复测。
 
 - [x] Apple Pay Check Domain 固定 `page_size=50`，POST 注册 URL 保持原路径，页面显示查询页大小和返回域名数量。
+
+- [x] CP3/CP4 Create Order 的七种支付方式均包含 UUID v4 invoice_id（连续建单不同）及对应的 custom_id。

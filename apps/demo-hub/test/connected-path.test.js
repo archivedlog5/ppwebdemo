@@ -109,6 +109,23 @@ test("buildConnectedOrderBody: CP3 带 payee.merchant_id", () => {
   assert.deepEqual(body.purchase_units[0].payee, { merchant_id: "M1" });
 });
 
+test("buildConnectedOrderBody: CP3/CP4 的各支付方式生成唯一 UUID invoice_id 和可追踪 custom_id", () => {
+  const ids = new Set();
+  const merchantId = "FD4CEYUDB2QD2";
+  for (const mode of ["cp3", "cp4"]) {
+    for (const paymentMethod of ["paypal", "paylater", "venmo", "bcdc", "acdc", "applepay", "googlepay"]) {
+      const opts = { amount: "100.00", currency: "USD", mode, merchantId, paymentMethod };
+      for (let i = 0; i < 2; i++) {
+        const unit = cp.buildConnectedOrderBody(opts).purchase_units[0];
+        assert.match(unit.invoice_id, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
+        assert.equal(ids.has(unit.invoice_id), false);
+        ids.add(unit.invoice_id);
+        assert.equal(unit.custom_id, `connected-v5:${mode}:${merchantId}:${paymentMethod}`);
+      }
+    }
+  }
+});
+
 test("buildConnectedOrderBody: acdc 带 payment_source.card", () => {
   const body = cp.buildConnectedOrderBody({
     amount: "10.00",
