@@ -32,3 +32,29 @@ test('every onboarding merchant has Get Referral Data and selecting it displays 
   assert.match(elements['referral-result'].textContent, /second · Get Referral Data HTTP 200/);
   assert.equal(buttons[1].disabled, false);
 });
+
+test('merchant list retries a gateway error and keeps the referral result separate', async () => {
+  const elements = Object.fromEntries(['merchants-tbody', 'merchants-empty', 'merchants-table', 'referral-result', 'merchants-result', 'btn-refresh-merchants'].map(id => [id, element()]));
+  elements['referral-result'].textContent = 'Referral link created';
+  const gateway = { ok: false, status: 502, statusText: 'Bad Gateway', json: async () => { throw new SyntaxError('Unexpected token <'); } };
+  const success = { ok: true, status: 200, json: async () => ({ merchants: [{ tracking_id: 'saved', status: 'ready' }] }) };
+  const responses = [gateway, gateway, gateway, success];
+  const context = {
+    DEMO: { urls: { merchants: '/merchants' } },
+    document: { getElementById: id => elements[id], createElement: element, addEventListener() {} },
+    fetch: async () => responses.shift(),
+    setTimeout: callback => callback(),
+  };
+  context.window = context;
+  vm.runInNewContext(source.replace(/\}\)\(\)\s*$/, 'window.loadMerchants = loadMerchants\n})()'), context);
+  await context.loadMerchants();
+  assert.equal(responses.length, 2);
+  assert.match(elements['merchants-result'].textContent, /HTTP 502 Bad Gateway/);
+  assert.equal(elements['referral-result'].textContent, 'Referral link created');
+  assert.equal(elements['btn-refresh-merchants'].disabled, false);
+  await context.loadMerchants();
+  assert.equal(responses.length, 0);
+  assert.equal(elements['merchants-result'].textContent, '');
+  assert.equal(elements['merchants-tbody'].children[0].children[0].textContent, 'saved');
+  assert.equal(elements['referral-result'].textContent, 'Referral link created');
+});

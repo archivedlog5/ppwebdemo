@@ -44,12 +44,25 @@
     if (pre) pre.textContent = raw === undefined ? '—' : JSON.stringify(raw, null, 2)
   }
 
+  function readJson(response) {
+    return response.json().catch(function () {
+      throw new Error('HTTP ' + response.status + (response.statusText ? ' ' + response.statusText : '') + ' — server returned a non-JSON response')
+    })
+  }
+
+  function showMerchantResult(text, type) {
+    var el = $('merchants-result')
+    if (!el) return
+    el.className = 'result-msg ' + type
+    el.textContent = text
+  }
+
   function postJson(url, body) {
     return fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
-    }).then(function (r) { return r.json() })
+    }).then(readJson)
   }
 
   // ── 商户列表 ─────────────────────────────────────────────────────────
@@ -113,24 +126,35 @@
     })
   }
 
-  function loadMerchants() {
-    return fetch(window.DEMO.urls.merchants)
-      .then(function (r) { return r.json() })
-      .then(function (d) {
-        console.log('[connected-v5] merchants loaded:', d.merchants && d.merchants.length)
-        renderMerchants(d.merchants || [])
-        return d.merchants || []
-      })
-      .catch(function (err) {
-        showResult('✗ Failed to load merchants: ' + (err.message || String(err)), 'error')
-      })
+  async function loadMerchants() {
+    var button = $('btn-refresh-merchants')
+    if (button) button.disabled = true
+    showMerchantResult('Loading merchants...', 'info')
+    try {
+      var response = await fetch(window.DEMO.urls.merchants, { cache: 'no-store' })
+      if ([502, 503, 504].includes(response.status)) {
+        await new Promise(function (resolve) { setTimeout(resolve, 500) })
+        response = await fetch(window.DEMO.urls.merchants, { cache: 'no-store' })
+      }
+      var data = await readJson(response)
+      if (!response.ok || data.error || !Array.isArray(data.merchants)) {
+        throw new Error(data.error || 'HTTP ' + response.status + ' — unexpected merchant list response')
+      }
+      renderMerchants(data.merchants)
+      showMerchantResult('', '')
+      return data.merchants
+    } catch (err) {
+      showMerchantResult('✗ Failed to load merchants: ' + (err.message || String(err)) + '. Click Refresh to retry.', 'error')
+    } finally {
+      if (button) button.disabled = false
+    }
   }
 
   function checkStatus(trackingId) {
     console.log('[connected-v5] check status for', trackingId)
     var url = window.DEMO.urls.status + '?tracking_id=' + encodeURIComponent(trackingId)
     fetch(url)
-      .then(function (r) { return r.json() })
+      .then(readJson)
       .then(function (d) {
         console.group('[CP-PROBE] onboarding status response')
         console.log('tracking_id:', trackingId)
@@ -158,7 +182,7 @@
     try {
       var url = window.DEMO.urls.referralData + '?tracking_id=' + encodeURIComponent(trackingId)
       var response = await fetch(url)
-      var data = await response.json()
+      var data = await readJson(response)
       showDebug(data.debugId, data)
       if (!response.ok || data.error) {
         showResult('✗ ' + (data.error || 'Get referral data failed'), 'error')
