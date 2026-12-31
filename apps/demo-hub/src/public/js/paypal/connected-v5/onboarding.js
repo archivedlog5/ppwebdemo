@@ -211,6 +211,7 @@
     var body = {
       tracking_id: trackingId,
       products: products,
+      delayedDisbursement: Boolean($('referral-delayed-disbursement')?.checked),
       email_address: ($('referral-email').value || '').trim() || undefined,
       country: ($('referral-country').value || '').trim() || undefined,
       business_name: ($('referral-business-name').value || '').trim() || undefined,

@@ -27,7 +27,7 @@ function partnerId() {
 
 /** Partner Referrals v2 请求体（固定字段 + 可选预填） */
 function buildReferralBody(input, returnUrl) {
-  const { tracking_id, email_address, country, business_name, products = ["EXPRESS_CHECKOUT"] } = input || {};
+  const { tracking_id, email_address, country, business_name, products = ["EXPRESS_CHECKOUT"], delayedDisbursement } = input || {};
   const body = {
     tracking_id,
     partner_config_override: { return_url: returnUrl },
@@ -39,7 +39,7 @@ function buildReferralBody(input, returnUrl) {
             integration_method: "PAYPAL",
             integration_type: "THIRD_PARTY",
             third_party_details: {
-              features: ["PAYMENT", "REFUND", "PARTNER_FEE"],
+              features: ["PAYMENT", "REFUND", "PARTNER_FEE", ...(delayedDisbursement === true ? ["DELAY_FUNDS_DISBURSEMENT"] : [])],
             },
           },
         },

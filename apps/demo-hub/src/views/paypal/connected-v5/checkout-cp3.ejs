@@ -21,11 +21,8 @@
       </div>
       <div class="currency-group">
         <label class="field-label" for="demo-currency">Currency</label>
-        <select id="demo-currency" class="currency-select" aria-label="Select currency">
-          <% var _cur = currency || 'USD' %>
-          <% ['USD','EUR','GBP','CAD','AUD','BRL','CHF','CZK','DKK','HKD','HUF','ILS','JPY','MXN','NOK','NZD','PHP','PLN','SEK','SGD','THB','TWD','KRW','CLP','SAR','UYU','COP','IDR','PEN','AED'].forEach(function(c) { %>
-            <option value="<%= c %>" <%= _cur === c ? 'selected' : '' %>><%= c %></option>
-          <% }) %>
+        <select id="demo-currency" class="currency-select" aria-label="Order currency" disabled>
+          <option value="USD" selected>USD</option>
         </select>
       </div>
       <div class="amount-group">
@@ -37,6 +34,20 @@
         </div>
       </div>
     </div>
+    <div class="field-row" style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:12px">
+      <div class="currency-group">
+        <label class="field-label" for="disbursement-mode">Disbursement mode</label>
+        <select id="disbursement-mode" class="currency-select">
+          <option value="INSTANT" <%= disbursementMode === 'INSTANT' ? 'selected' : '' %>>INSTANT</option>
+          <option value="DELAYED" <%= disbursementMode === 'DELAYED' ? 'selected' : '' %>>DELAYED</option>
+        </select>
+      </div>
+      <div class="currency-group">
+        <label class="field-label" for="platform-fee">Platform fee</label>
+        <input id="platform-fee" class="field-host" value="2.00 USD" readonly style="width:140px;padding:12px;color:var(--fg)" />
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--fg-muted);margin:0 0 12px">INSTANT releases funds on capture. DELAYED allows you to release funds later. The fixed USD fee requires a USD order.</p>
     <div id="merchant-hint" style="font-size:12px;color:var(--fg-muted);margin:-6px 0 8px"></div>
     <%- include('./applepay-domain-panel') %>
     <div class="amount-error" id="amount-error" role="alert"></div>
@@ -71,6 +82,16 @@
     </div>
 
     <div class="result-msg" id="result" role="alert" aria-live="polite"></div>
+    <div id="disbursement-panel" hidden style="margin-top:16px;border-top:1px solid var(--border);padding-top:16px">
+      <label class="field-label" for="disbursement-order-id">Disburse money · captured delayed order ID</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <input id="disbursement-order-id" class="field-host" placeholder="Order ID" style="flex:1;min-width:180px;padding:10px;color:var(--fg)" />
+        <button id="disburse-money" class="pay-btn pay-btn-paypal" type="button" style="width:auto;padding:0 16px">Disburse Money</button>
+      </div>
+      <div id="disbursement-result" class="result-msg" role="status" aria-live="polite"></div>
+      <div id="disbursement-debug" class="webhook-id"></div>
+      <details id="disbursement-details" class="webhook-details" hidden><summary>PayPal API response</summary><pre id="disbursement-response" class="webhook-json"></pre></details>
+    </div>
     <div id="debug-id" class="webhook-id" style="margin-top:12px">PayPal-Debug-Id: —</div>
   </div>
 </div>
@@ -85,6 +106,7 @@
     urls: {
       createOrder:  '/paypal/connected-v5/api/checkout-cp3/create-order',
       captureOrder: '/paypal/connected-v5/api/checkout-cp3/capture-order',
+      disburse:     '/paypal/connected-v5/api/checkout-cp3/disburse',
       getOrder:     '/paypal/connected-v5/api/checkout-cp3/order/:orderID',
       merchants:    '/paypal/connected-v5/api/onboarding/merchants',
       applePayDomains: '/paypal/connected-v5/api/applepay/domains',

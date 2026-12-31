@@ -45,7 +45,7 @@ function harness(paypal = {}) {
     console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
   };
   context.window = context;
-  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderApplePay, renderGooglePay, renderMerchantSelect, updateApplePayDomain, inspectApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderApplePay, renderGooglePay, renderMerchantSelect, updateApplePayDomain, inspectApplePayDomain, clearSlots, setRadiosEnabled, createOrderApi, doCapture, disburseMoney, showDisbursementPanel, PAYMENT_METHODS }\n})()'), context);
   return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -384,3 +384,36 @@ for (const reject of [false, true]) {
     if (reject) assert.match(h.result.textContent, /declined/);
   });
 }
+
+
+test('delayed checkout sends selected mode, fills captured order and manually requests disbursement', async () => {
+  const h = harness();
+  const ids = Object.fromEntries(['disbursement-mode', 'disbursement-panel', 'disbursement-order-id', 'disburse-money', 'disbursement-result', 'disbursement-debug', 'disbursement-response', 'disbursement-details'].map(id => [id, element(id)]));
+  const lookup = h.context.document.getElementById;
+  h.context.document.getElementById = id => ids[id] || lookup(id);
+  h.context.DEMO.urls = { createOrder: '/create', captureOrder: '/capture', disburse: '/disburse' };
+  const requests = [];
+  h.context.fetch = async (url, options) => {
+    requests.push({ url, body: JSON.parse(options.body) });
+    const data = url === '/create' ? { id: 'ORDER-1' } : url === '/capture' ? { id: 'ORDER-1', purchase_units: [{ payments: { captures: [{ status: 'COMPLETED', id: 'CAPTURE-1' }] } }] } : { apiStatus: 200, referenceId: 'CAPTURE-1', debugId: 'debug-payout', response: { item_id: 'PAYOUT-1' } };
+    return { ok: true, status: 200, json: async () => data };
+  };
+  h.state.merchantId = 'seller';
+  ids['disbursement-mode'].value = 'DELAYED';
+  h.showDisbursementPanel();
+  assert.equal(ids['disbursement-panel'].hidden, false);
+  const id = await h.createOrderApi();
+  assert.equal(requests[0].body.disbursementMode, 'DELAYED');
+  assert.equal(await h.doCapture(id), true);
+  assert.equal(requests.length, 2);
+  assert.equal(ids['disbursement-order-id'].value, 'ORDER-1');
+  assert.match(h.result.textContent, /Awaiting disbursement/);
+  await h.disburseMoney();
+  assert.deepEqual(requests[2], { url: '/disburse', body: { merchantId: 'seller', orderId: 'ORDER-1' } });
+  assert.match(ids['disbursement-result'].textContent, /CAPTURE-1/);
+  assert.match(ids['disbursement-debug'].textContent, /debug-payout/);
+  assert.equal(ids['disburse-money'].disabled, true);
+  ids['disbursement-mode'].value = 'INSTANT';
+  h.showDisbursementPanel();
+  assert.equal(ids['disbursement-panel'].hidden, true);
+});

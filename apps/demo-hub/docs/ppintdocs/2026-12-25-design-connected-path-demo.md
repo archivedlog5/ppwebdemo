@@ -31,7 +31,7 @@
 
 Referral 请求体要点：
 - `tracking_id`、`partner_config_override.return_url`（带 `?tracking_id=<tracking_id>`，和可选 logo）。
-- `operations[0].operation = API_INTEGRATION`，`api_integration_preference.rest_api_integration`：`integration_method = PAYPAL`，`integration_type = THIRD_PARTY`，`third_party_details.features = [PAYMENT, REFUND, PARTNER_FEE]`（第一期固定，其余 features 放 todo）。
+- `operations[0].operation = API_INTEGRATION`，`api_integration_preference.rest_api_integration`：`integration_method = PAYPAL`，`integration_type = THIRD_PARTY`，`third_party_details.features = [PAYMENT, REFUND, PARTNER_FEE]`（需要延迟放款时勾选 `DELAY_FUNDS_DISBURSEMENT`，Partner App 需启用该 feature）。
 - `products` 由 Onboarding 复选框决定，默认 `["EXPRESS_CHECKOUT"]`，可选 `PAYMENT_METHODS`（Apple Pay / Google Pay）、`ADVANCED_VAULTING`（保存付款方式，需与 EXPRESS_CHECKOUT 或 PPCP 同时申请）、`PPCP`（完整支付功能）。所勾选的数组原样发给 PayPal，至少选择一个，组合是否获批由 PayPal 决定。
 - `legal_consents = [{ type: SHARE_DATA_CONSENT, granted: true }]`。
 - 商户预填信息（邮箱、国家等）来自页面表单。
@@ -56,12 +56,14 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 ## 3. 付款页（CP4 / CP3 共用前端）
 
 ```
-[ 商户下拉框（列出所有商户，未就绪置灰不可选；见 2026-12-29-design-connected-path-merchant-dropdown.md） ]   金额 / 币种（沿用现有 #demo-amount / #demo-currency）
+[ 商户下拉框（列出所有商户，未就绪置灰不可选；见 2026-12-29-design-connected-path-merchant-dropdown.md） ]   金额 / USD（固定）
+[ Disbursement mode: INSTANT / DELAYED ] [ Platform fee: 2.00 USD ]
 
 ( ) PayPal   ( ) Pay Later   ( ) Venmo   ( ) BCDC   ( ) ACDC 卡   ( ) Apple Pay   ( ) Google Pay
 
 [ 对应控件的容器：只渲染当前选中的一个 ]
 [ 结果区：showResult + PayPal-Debug-Id ]
+[ DELAYED: Order ID + Disburse Money + API response ]
 ```
 
 - SDK 加载（每个商户只加载**一次**全组件 SDK，2026-12-29 改）：`https://www.paypal.com/sdk/js?client-id=<PARTNER_CLIENT_ID>&merchant-id=<SELLER_MERCHANT_ID>&components=buttons,card-fields,funding-eligibility,applepay,googlepay&enable-funding=paylater,credit,venmo&buyer-country=US&currency=...`，脚本标签加 `data-partner-attribution-id=<BN_CODE>`。
@@ -81,10 +83,11 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 | `onboarding/create-referral` | POST | 生成接入链接，写入一条 `pending` 记录 |
 | `onboarding/status` | GET | `?tracking_id=`，查 merchant-integrations 并更新本地状态 |
 | `onboarding/merchants` | GET | 返回本地商户列表 |
-| `checkout-cp4/create-order` | POST | body `{ merchantId, amount, currency, paymentMethod }` |
+| `checkout-cp4/create-order` | POST | body `{ merchantId, amount, currency, paymentMethod, disbursementMode }` |
 | `checkout-cp4/capture-order` | POST | body `{ merchantId, orderId }` |
 | `checkout-cp3/create-order` | POST | 同上 |
 | `checkout-cp3/capture-order` | POST | 同上 |
+| `checkout-cp3/disburse` / `checkout-cp4/disburse` | POST | `{ merchantId, orderId }`；先查询实际订单，核实商户、DELAYED 和已完成 capture 后调用 Referenced Payout |
 | `checkout-cp4/card-client-token` | POST | ACDC 探针；CP3/CP4 无 Token 已验证可渲染卡字段，交易阶段仍待验证 |
 
 ### CP4 与 CP3 的差异（只在后端）
@@ -100,8 +103,10 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 
 通用规则：
 - 所有请求保存响应的 `PayPal-Debug-Id`，返回给前端并显示。
-- `PayPal-Request-ID` 每次请求生成 UUID。
-- 币种白名单和零小数位货币取整沿用现有规则。
+- `PayPal-Request-ID` 每次普通请求生成 UUID；Referenced Payout 使用由 capture ID 派生的固定 request ID 便于重试。
+- CP3/CP4 订单固定 USD，金额必须大于 2.00；PayPal 要求平台费币种与订单一致。
+- 所有七种支付方式的 `purchase_units[0].payment_instruction` 都包含 `disbursement_mode`（默认 INSTANT，可选 DELAYED）和 `platform_fees: [{ amount: { currency_code: "USD", value: "2.00" } }]`。费用由后端固定。切换商户域名保留放款模式。
+- DELAYED 在 capture 成功后预填 Order ID，也可填入之前完成的 DELAYED Order ID 手动放款。后端先 GET `/v2/checkout/orders/{order_id}`（CP4 使用商户 Auth-Assertion，CP3 使用 Partner Token），校验 payee、payment_instruction 和 completed capture；再用 Partner Token + BN Code 调用 `POST /v1/payments/referenced-payouts-items`，`reference_id` 为 capture ID、`reference_type` 为 `TRANSACTION_ID`，展示 HTTP 状态、Debug-Id 和原始响应。参考 [PayPal delayed disbursement](https://developer.paypal.com/platforms/checkout/delayed-disbursement#5-disburse-money)。放款需要商户已授权 `DELAY_FUNDS_DISBURSEMENT`，平台费需要 `PARTNER_FEE`。
 - 创建订单带行项目（沿用 `C.DEMO_ITEM`），让 PayPal 结账页完整展示。
 - CP3、CP4 的所有七种支付方式共用 `purchase_units[0].invoice_id`（每次 Create Order 生成 UUID v4）与 `custom_id`（`connected-v5:<mode>:<merchantId>:<paymentMethod>`），用于订单跟踪与对账。
 - buttons 类（`paypal` / `paylater` / `bcdc`）的 create-order body 带 `payment_source.paypal = { ...SANDBOX_BUYER, experience_context: EXPERIENCE_CONTEXT }`：预填买家 name / address / email / phone（PayPal 结账页与 BCDC 展开卡表单的 Billing address 预填）；`venmo` 不带 `payment_source`。

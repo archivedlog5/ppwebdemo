@@ -13,7 +13,6 @@
   'use strict'
 
   var ZERO_DECIMAL = ['JPY', 'KRW', 'TWD', 'CLP', 'IDR']
-  var MIN_AMOUNT = 1.00
   var MAX_AMOUNT = 30000.00
 
   // SDK 每个商户只加载一次（全组件），radio 切换只是显示对应控件 / 首次选中懒初始化
@@ -33,6 +32,7 @@
   var state = {
     merchantId: '',
     merchantGeneration: 0,
+    orders: new Map(),
     applePayDomain: '',
     method: 'paypal',
     eligibleMethods: {},
@@ -71,6 +71,11 @@
     return sel ? sel.value : (window.DEMO && window.DEMO.currency) || 'USD'
   }
 
+  function getDisbursementMode() {
+    var select = $('disbursement-mode')
+    return select && select.value === 'DELAYED' ? 'DELAYED' : 'INSTANT'
+  }
+
   function isZeroDecimal(currency) { return ZERO_DECIMAL.indexOf(currency) !== -1 }
 
   function getAmount() {
@@ -89,8 +94,8 @@
     var err = ''
     if (!val || isNaN(num) || !/^\d+(\.\d{1,2})?$/.test(val)) {
       err = 'Please enter a valid number'
-    } else if (num < MIN_AMOUNT) {
-      err = 'Minimum amount is ' + MIN_AMOUNT.toFixed(zd ? 0 : 2)
+    } else if (num <= 2) {
+      err = 'Amount must exceed the 2.00 USD platform fee'
     } else if (num > MAX_AMOUNT) {
       err = 'Maximum amount is ' + MAX_AMOUNT.toLocaleString()
     } else if (zd && val.indexOf('.') !== -1 && parseFloat(val) !== Math.round(parseFloat(val))) {
@@ -446,6 +451,7 @@
     url.searchParams.set('currency', getCurrency())
     url.searchParams.set('amount', getAmount())
     url.searchParams.set('method', state.method)
+    url.searchParams.set('disbursementMode', getDisbursementMode())
     return url.toString()
   }
 
@@ -621,6 +627,7 @@
       amount: getAmount(),
       currency: getCurrency(),
       paymentMethod: state.method,
+      disbursementMode: getDisbursementMode(),
     }, extra || {})
     console.log('[CP-PROBE] create-order request:', body)
     return fetch(window.DEMO.urls.createOrder, {
@@ -637,15 +644,16 @@
         console.groupEnd()
         if (d.debugId) showDebug(d.debugId)
         if (d.error) throw new Error(d.error + (d.debugId ? ' · debug_id: ' + d.debugId : ''))
+        state.orders.set(d.id, { merchantId: body.merchantId, mode: body.disbursementMode })
         return d.id
       })
   }
 
-  function doCapture(orderID) {
+  function captureOrderApi(orderID) {
     return fetch(window.DEMO.urls.captureOrder, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ merchantId: state.merchantId, orderId: orderID }),
+      body: JSON.stringify({ merchantId: state.orders.get(orderID)?.merchantId || state.merchantId, orderId: orderID }),
     })
       .then(function (r) { return r.json() })
       .then(function (order) {
@@ -656,22 +664,94 @@
         console.groupEnd()
         if (order.debugId) showDebug(order.debugId)
         if (order.error) throw new Error(order.error)
-        var capture = order.purchase_units &&
-                      order.purchase_units[0] &&
-                      order.purchase_units[0].payments &&
-                      order.purchase_units[0].payments.captures &&
-                      order.purchase_units[0].payments.captures[0]
-        if (!capture || capture.status !== 'COMPLETED') {
-          showResult('✗ Capture failed · status: ' + (capture ? capture.status : 'unknown'), 'error')
-          return
-        }
-        showResult('✓ Payment captured · Order: ' + order.id, 'success')
+        return order
       })
+  }
+
+  function showDisbursementPanel() {
+    var panel = $('disbursement-panel')
+    if (panel) panel.hidden = getDisbursementMode() !== 'DELAYED'
+  }
+
+  function resetDisbursementResult() {
+    var result = $('disbursement-result')
+    if (result) {
+      result.textContent = ''
+      result.className = 'result-msg'
+    }
+    var debug = $('disbursement-debug')
+    if (debug) debug.textContent = ''
+    var details = $('disbursement-details')
+    if (details) details.hidden = true
+    var button = $('disburse-money')
+    if (button) button.disabled = false
+  }
+
+  function completeCapture(order, orderID) {
+    var unit = order.purchase_units && order.purchase_units[0]
+    var capture = unit && unit.payments && unit.payments.captures && unit.payments.captures[0]
+    if (!capture || capture.status !== 'COMPLETED') {
+      showResult('✗ Capture failed · status: ' + (capture ? capture.status : 'unknown'), 'error')
+      return false
+    }
+    var context = state.orders.get(orderID)
+    var mode = unit.payment_instruction?.disbursement_mode || context?.mode
+    var merchantId = context?.merchantId || state.merchantId
+    var delayed = mode === 'DELAYED'
+    showResult('✓ Payment captured · Order: ' + order.id + (delayed ? ' · Awaiting disbursement · Capture: ' + capture.id : ''), 'success')
+    if (delayed && merchantId === state.merchantId && $('disbursement-order-id')) {
+      $('disbursement-mode').value = 'DELAYED'
+      $('disbursement-order-id').value = orderID
+      resetDisbursementResult()
+      showDisbursementPanel()
+    }
+    return true
+  }
+
+  function doCapture(orderID) {
+    return captureOrderApi(orderID).then(function (order) { return completeCapture(order, orderID) })
+  }
+
+  async function disburseMoney() {
+    var input = $('disbursement-order-id')
+    var orderID = input.value.trim()
+    var merchantId = state.merchantId
+    var button = $('disburse-money')
+    var result = $('disbursement-result')
+    if (!merchantId || !orderID) {
+      result.className = 'result-msg error'
+      result.textContent = 'Select the merchant and enter a captured delayed Order ID.'
+      return
+    }
+    resetDisbursementResult()
+    button.disabled = true
+    input.disabled = true
+    result.textContent = 'Disbursing captured funds...'
+    try {
+      var response = await fetch(window.DEMO.urls.disburse, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ merchantId: merchantId, orderId: orderID }),
+      })
+      var data = await response.json()
+      $('disbursement-debug').textContent = 'PayPal-Debug-Id: ' + (data.debugId || '—') + (data.orderDebugId ? ' · Order lookup: ' + data.orderDebugId : '')
+      $('disbursement-response').textContent = JSON.stringify(data, null, 2)
+      $('disbursement-details').hidden = false
+      if (!response.ok || data.error) throw new Error(data.error || 'HTTP ' + response.status)
+      result.className = 'result-msg success'
+      result.textContent = '✓ Disbursement API HTTP ' + data.apiStatus + ' · Capture: ' + data.referenceId
+    } catch (error) {
+      result.className = 'result-msg error'
+      result.textContent = '✗ Disbursement failed: ' + (error.message || String(error))
+      button.disabled = false
+    } finally {
+      input.disabled = false
+    }
   }
 
   function getOrderApi(orderID) {
     var url = window.DEMO.urls.getOrder.replace(':orderID', encodeURIComponent(orderID)) +
-      '?merchantId=' + encodeURIComponent(state.merchantId)
+      '?merchantId=' + encodeURIComponent(state.orders.get(orderID)?.merchantId || state.merchantId)
     return fetch(url)
       .then(function (r) { return r.json() })
       .then(function (d) {
@@ -1021,27 +1101,11 @@
           if (!approved || approved.status !== 'APPROVED') {
             throw new Error('Apple Pay not approved · status: ' + (approved ? approved.status : 'undefined'))
           }
-          return fetch(window.DEMO.urls.captureOrder, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ merchantId: state.merchantId, orderId: createdOrderId }),
-          }).then(function (r) { return r.json() })
+          return captureOrderApi(createdOrderId)
         })
         .then(function (order) {
-          if (order.debugId) showDebug(order.debugId)
-          if (order.error) throw new Error(order.error)
-          var capture = order.purchase_units &&
-                        order.purchase_units[0] &&
-                        order.purchase_units[0].payments &&
-                        order.purchase_units[0].payments.captures &&
-                        order.purchase_units[0].payments.captures[0]
-          if (!capture || capture.status !== 'COMPLETED') {
-            session.completePayment({ status: ApplePaySession.STATUS_FAILURE })
-            showResult('✗ Capture failed · status: ' + (capture ? capture.status : 'unknown'), 'error')
-            return
-          }
-          session.completePayment({ status: ApplePaySession.STATUS_SUCCESS })
-          showResult('✓ Payment captured · Order: ' + order.id, 'success')
+          var completed = completeCapture(order, createdOrderId)
+          session.completePayment({ status: completed ? ApplePaySession.STATUS_SUCCESS : ApplePaySession.STATUS_FAILURE })
         })
         .catch(function (err) {
           session.completePayment({ status: ApplePaySession.STATUS_FAILURE })
@@ -1193,10 +1257,20 @@
     console.log('[connected-v5] checkout.js loaded · mode:', window.DEMO && window.DEMO.mode)
     if (!window.DEMO) return
 
+    var disbursementSelect = $('disbursement-mode')
+    if (disbursementSelect) disbursementSelect.addEventListener('change', showDisbursementPanel)
+    var disbursementOrder = $('disbursement-order-id')
+    if (disbursementOrder) disbursementOrder.addEventListener('input', resetDisbursementResult)
+    var disbursementButton = $('disburse-money')
+    if (disbursementButton) disbursementButton.addEventListener('click', disburseMoney)
+    showDisbursementPanel()
+
     var merchantSel = $('merchant-select')
     if (merchantSel) {
       merchantSel.addEventListener('change', function () {
         state.merchantGeneration++
+        if (disbursementOrder) disbursementOrder.value = ''
+        resetDisbursementResult()
         if (!this.value) {
           state.merchantId = ''
           state.sdkMerchantId = ''

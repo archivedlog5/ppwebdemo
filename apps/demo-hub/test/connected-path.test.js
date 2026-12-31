@@ -66,6 +66,7 @@ test("buildConnectedOrderBody: CP4 + paypal 无 payee，带 payment_source.paypa
   });
   assert.equal(body.intent, "CAPTURE");
   assert.equal(body.purchase_units[0].amount.value, "100.00");
+  assert.deepEqual(body.purchase_units[0].payment_instruction, { disbursement_mode: "INSTANT", platform_fees: [{ amount: { currency_code: "USD", value: "2.00" } }] });
   assert.equal(body.purchase_units[0].payee, undefined);
   assert.equal(body.purchase_units[0].items[0].name, "Monkey Toy");
   assert.equal(body.payment_source.paypal.email_address, "cwenup@personal.com");
@@ -121,6 +122,9 @@ test("buildConnectedOrderBody: CP3/CP4 的各支付方式生成唯一 UUID invoi
         assert.equal(ids.has(unit.invoice_id), false);
         ids.add(unit.invoice_id);
         assert.equal(unit.custom_id, `connected-v5:${mode}:${merchantId}:${paymentMethod}`);
+        assert.deepEqual(unit.payment_instruction, { disbursement_mode: "INSTANT", platform_fees: [{ amount: { currency_code: "USD", value: "2.00" } }] });
+        const delayed = cp.buildConnectedOrderBody({ ...opts, disbursementMode: "DELAYED" }).purchase_units[0];
+        assert.equal(delayed.payment_instruction.disbursement_mode, "DELAYED");
       }
     }
   }
@@ -291,6 +295,7 @@ test("onboarding.buildReferralBody: 固定字段 + 可选预填", () => {
   const minimal = onboarding.buildReferralBody({ tracking_id: "t-2" }, "https://x/return");
   assert.deepEqual(minimal.products, ["EXPRESS_CHECKOUT"]);
   assert.deepEqual(onboarding.buildReferralBody({ tracking_id: "t-3", products: ["PAYMENT_METHODS", "PPCP"] }, "https://x/return").products, ["PAYMENT_METHODS", "PPCP"]);
+  assert.deepEqual(onboarding.buildReferralBody({ tracking_id: "t-delay", delayedDisbursement: true }, "https://x/return").operations[0].api_integration_preference.rest_api_integration.third_party_details.features, ["PAYMENT", "REFUND", "PARTNER_FEE", "DELAY_FUNDS_DISBURSEMENT"]);
   assert.equal(minimal.email_address, undefined);
   assert.equal(minimal.business_entity, undefined);
 });

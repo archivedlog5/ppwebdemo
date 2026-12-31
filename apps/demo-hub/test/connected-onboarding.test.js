@@ -60,7 +60,7 @@ test('merchant list retries a gateway error and keeps the referral result separa
 });
 
 test('Create Referral sends the checked product values and requires a selection', async () => {
-  const elements = Object.fromEntries(['referral-tracking-id', 'referral-email', 'referral-country', 'referral-business-name', 'btn-create-referral', 'referral-result', 'debug-id', 'last-response'].map(id => [id, element()]));
+  const elements = Object.fromEntries(['referral-tracking-id', 'referral-email', 'referral-country', 'referral-business-name', 'referral-delayed-disbursement', 'btn-create-referral', 'referral-result', 'debug-id', 'last-response'].map(id => [id, element()]));
   elements['referral-tracking-id'].value = 'merchant-test';
   let selected = [];
   const requests = [];
@@ -86,7 +86,8 @@ test('Create Referral sends the checked product values and requires a selection'
   assert.equal(requests.length, 0);
   assert.match(elements['referral-result'].textContent, /Select at least one product/);
   selected = ['EXPRESS_CHECKOUT', 'ADVANCED_VAULTING'];
+  elements['referral-delayed-disbursement'].checked = true;
   context.createReferral();
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(requests, [{ url: '/create-referral', body: { tracking_id: 'merchant-test', products: selected } }]);
+  assert.deepEqual(requests, [{ url: '/create-referral', body: { tracking_id: 'merchant-test', products: selected, delayedDisbursement: true } }]);
 });

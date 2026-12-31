@@ -30,6 +30,17 @@ const calls = [];
 const registered = new Map();
 cp.cpRequest = async (url, opts) => {
   calls.push({ url, ...opts });
+  if (url === '/v2/checkout/orders') return { ok: true, status: 201, debugId: 'debug-create', data: { id: 'ORDER-created' } };
+  if (url.startsWith('/v2/checkout/orders/')) {
+    const id = url.split('/').at(-1);
+    return { ok: true, status: 200, debugId: 'debug-order', data: { purchase_units: [{
+      payee: { merchant_id: id === 'wrong-merchant' ? 'B' : 'A' },
+      payment_instruction: { disbursement_mode: id === 'instant' ? 'INSTANT' : 'DELAYED' },
+      payments: { captures: [{ id: 'CAPTURE-1', status: id === 'pending' ? 'PENDING' : 'COMPLETED' }] },
+    }] } };
+  }
+  if (url === '/v1/payments/referenced-payouts-items') return { ok: true, status: 200, debugId: 'debug-payout', data: { item_id: 'PAYOUT-1' } };
+
   if (url === '/v2/customer/partner-referrals') return { ok: true, status: 201, debugId: 'debug-referral', data: { links: [
     { rel: 'self', href: 'https://api-m.sandbox.paypal.com/v2/customer/partner-referrals/referral-id%3D' },
     { rel: 'action_url', href: 'https://www.sandbox.paypal.com/bizsignup/partner/entry?referralToken=referral-token%3D' },
@@ -237,3 +248,45 @@ test('onboarding shows four product checkboxes and forwards only selected produc
   }
   assert.equal(calls.length, count);
 });
+
+
+for (const mode of ['cp3', 'cp4']) {
+  test(`${mode} creates instant and delayed orders with server-fixed USD fee and disburses captured funds`, async () => {
+    const root = prefix + '/api/checkout-' + mode;
+    const page = await request('pp.cwen5.com', prefix + '/checkout-' + mode + '?disbursementMode=DELAYED');
+    assert.match(page.body.toString(), /id="platform-fee"[^>]+value="2.00 USD" readonly/);
+    assert.match(page.body.toString(), /value="DELAYED" selected/);
+    assert.match(page.body.toString(), /id="disburse-money"/);
+    for (const disbursementMode of ['INSTANT', 'DELAYED']) {
+      const result = await request('pp.cwen5.com', root + '/create-order', { method: 'POST', body: { merchantId: 'A', amount: '100.00', currency: 'USD', paymentMethod: 'paypal', disbursementMode, platform_fees: [{ amount: { value: '99.00' } }] } });
+      assert.equal(result.status, 200);
+      const call = calls.at(-1);
+      assert.equal(call.merchantId, mode === 'cp4' ? 'A' : undefined);
+      assert.deepEqual(call.body.purchase_units[0].payee, mode === 'cp3' ? { merchant_id: 'A' } : undefined);
+      assert.deepEqual(call.body.purchase_units[0].payment_instruction, { disbursement_mode: disbursementMode, platform_fees: [{ amount: { currency_code: 'USD', value: '2.00' } }] });
+    }
+    const count = calls.length;
+    for (const invalid of [{ currency: 'EUR' }, { amount: '2.00' }, { disbursementMode: 'OTHER' }]) {
+      const result = await request('pp.cwen5.com', root + '/create-order', { method: 'POST', body: { merchantId: 'A', amount: '100.00', currency: 'USD', paymentMethod: 'paypal', ...invalid } });
+      assert.equal(result.status, 400);
+    }
+    assert.equal(calls.length, count);
+    const payout = orderId => request('pp.cwen5.com', root + '/disburse', { method: 'POST', body: { orderId, merchantId: 'A' } });
+    for (const id of ['instant', 'pending', 'wrong-merchant']) {
+      assert.equal((await payout(id)).status, 400);
+      assert.match(calls.at(-1).url, /checkout\/orders\//);
+    }
+    const result = await payout('delayed');
+    assert.equal(result.status, 200);
+    assert.equal(json(result).referenceId, 'CAPTURE-1');
+    assert.equal(json(result).debugId, 'debug-payout');
+    assert.deepEqual(calls.at(-2), { url: '/v2/checkout/orders/delayed', ...(mode === 'cp4' ? { merchantId: 'A' } : {}) });
+    const call = calls.at(-1);
+    assert.equal(call.url, '/v1/payments/referenced-payouts-items');
+    assert.equal(call.merchantId, undefined);
+    assert.deepEqual(call.body, { reference_id: 'CAPTURE-1', reference_type: 'TRANSACTION_ID' });
+    assert.match(call.extraHeaders['PayPal-Request-ID'], /^[a-f0-9]{32}$/);
+    await payout('delayed');
+    assert.equal(calls.at(-1).extraHeaders['PayPal-Request-ID'], call.extraHeaders['PayPal-Request-ID']);
+  });
+}

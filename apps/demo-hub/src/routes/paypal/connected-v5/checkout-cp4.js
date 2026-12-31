@@ -15,16 +15,13 @@ const {
   buildConnectedOrderBody,
 } = require("../../../config/paypal-cp");
 const C = require("../../../config/constants");
+const disburseOrder = require("./disbursement");
 const { TEST_DOMAINS } = require("../../../config/connected-applepay-domains");
 
 const PROVIDER = "paypal";
 const SDK = "connected-v5";
 const KEY = "checkout-cp4";
 const PAYMENT_METHODS = ["paypal", "paylater", "venmo", "bcdc", "acdc", "applepay", "googlepay"];
-
-function resolveCurrency(v) {
-  return C.SUPPORTED_CURRENCIES.includes(v) ? v : C.DEFAULT_CURRENCY;
-}
 
 function sandboxDemoData() {
   const b = C.SANDBOX_BILLING;
@@ -55,7 +52,8 @@ const router = Router();
 
 router.get("/checkout-cp4", (req, res) => {
   const product = getProduct(PROVIDER, SDK, KEY);
-  const currency = resolveCurrency(req.query.currency);
+  const currency = "USD";
+  const disbursementMode = req.query.disbursementMode === "DELAYED" ? "DELAYED" : "INSTANT";
   res.render("paypal/connected-v5/checkout-cp4", {
     title: product?.displayName ?? "Connected Path · CP4",
     provider: PROVIDER,
@@ -68,6 +66,7 @@ router.get("/checkout-cp4", (req, res) => {
     bnCode: process.env.PAYPAL_CP_BN_CODE || "",
     defaultAmount: req.query.amount || C.DEFAULT_AMOUNT,
     currency,
+    disbursementMode,
     ...sandboxDemoData(),
   });
 });
@@ -78,20 +77,29 @@ router.post("/api/checkout-cp4/create-order", async (req, res) => {
     const merchantId = body0.merchantId;
     const paymentMethod = body0.paymentMethod;
     const amount = body0.amount || C.DEFAULT_AMOUNT;
-    const currency = resolveCurrency(body0.currency);
+    const currency = body0.currency || "USD";
+    const disbursementMode = body0.disbursementMode ?? "INSTANT";
 
     if (!merchantId) return res.status(400).json({ error: "merchantId required" });
     if (!PAYMENT_METHODS.includes(paymentMethod)) {
       return res.status(400).json({ error: "Invalid paymentMethod" });
     }
+    if (currency !== "USD") return res.status(400).json({ error: "Fixed 2.00 USD platform fee requires a USD order" });
+    if (!["INSTANT", "DELAYED"].includes(disbursementMode)) {
+      return res.status(400).json({ error: "Invalid disbursement mode" });
+    }
     const amountErr = C.validateAmount(amount, currency);
     if (amountErr) return res.status(400).json({ error: amountErr });
+    if (!/^\d+(\.\d{1,2})?$/.test(String(amount)) || Number(amount) <= 2) {
+      return res.status(400).json({ error: "Order amount must exceed the 2.00 USD platform fee and have at most two decimal places" });
+    }
 
     const protocol = TEST_DOMAINS.includes(req.hostname) ? "https" : req.protocol;
     const returnUrl = `${protocol}://${req.get("host")}/paypal/connected-v5/checkout-cp4`;
     const body = buildConnectedOrderBody({
       amount,
       currency,
+      disbursementMode,
       paymentMethod,
       merchantId,
       mode: "cp4",
@@ -163,6 +171,8 @@ router.get("/api/checkout-cp4/order/:orderID", async (req, res) => {
     res.status(500).json({ error: err.message });
   }
 });
+
+router.post("/api/checkout-cp4/disburse", disburseOrder("cp4"));
 
 router.post("/api/checkout-cp4/card-client-token", async (req, res) => {
   try {

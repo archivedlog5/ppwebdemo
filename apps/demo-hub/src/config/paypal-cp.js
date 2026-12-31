@@ -179,11 +179,16 @@ function buildConnectedOrderBody(opts) {
     billingAddress,
     scaMethod,
     email,
+    disbursementMode = "INSTANT",
   } = opts;
 
   const purchaseUnit = {
     invoice_id: crypto.randomUUID(),
     custom_id: `connected-v5:${mode}:${merchantId}:${paymentMethod}`,
+    payment_instruction: {
+      disbursement_mode: disbursementMode,
+      platform_fees: [{ amount: { currency_code: "USD", value: "2.00" } }],
+    },
   };
   if (mode === "cp3") {
     purchaseUnit.payee = { merchant_id: merchantId };
