@@ -125,6 +125,7 @@ app.use(v6, require('./routes/paypal/jssdk-v6/vault-acdc-with-purchase'))
 // ── PayPal Connected Path (PPCP) connected-v5 ───────────────────────
 const cp = '/paypal/connected-v5'
 app.use(cp, require('./routes/paypal/connected-v5/onboarding'))
+app.use(cp, require('./routes/paypal/connected-v5/webhook-listener'))
 app.use(cp, require('./routes/paypal/connected-v5/applepay-domains'))
 app.use(cp, require('./routes/paypal/connected-v5/checkout-cp4'))
 app.use(cp, require('./routes/paypal/connected-v5/checkout-cp3'))

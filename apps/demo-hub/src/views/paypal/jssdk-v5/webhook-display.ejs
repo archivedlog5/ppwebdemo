@@ -27,9 +27,13 @@
 
 <div class="sandbox-page" style="max-width: 1200px; margin: 0 auto; padding: 24px;">
   <div class="sandbox-header">
-    <span class="provider-badge badge-paypal">PayPal · JSSDK v5 · Webhook Display</span>
+    <span class="provider-badge badge-paypal"><%= typeof providerBadge === 'undefined' ? 'PayPal · JSSDK v5 · Webhook Display' : providerBadge %></span>
     <h1><%= pageTitle %></h1>
     <p>Real-time webhook events received from PayPal sandbox</p>
+    <% if (typeof listenerUrl !== 'undefined') { %>
+      <p>Listener: <code><%= listenerUrl %></code></p>
+      <p><a href="/paypal/connected-v5/onboarding">Merchant Onboarding</a> · <a href="/paypal/connected-v5/webhook-display">Refresh events</a></p>
+    <% } %>
   </div>
 
   <div class="sandbox-card">

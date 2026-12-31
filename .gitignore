@@ -49,3 +49,4 @@ claude.md.original
 
 # Connected Path local merchant store
 apps/demo-hub/data/connected-merchants.json
+apps/demo-hub/data/webhooks/connected-v5-webhooks.jsonl
