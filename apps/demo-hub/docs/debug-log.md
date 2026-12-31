@@ -541,3 +541,7 @@ Both `streetAddress` and `addressLine1` were tried — both rejected. The one-ti
 ## 2026-12-30 — 商户域名残留
 
 原商户域名 Host 路由分支接受所有 PayPal 路径，取消商户选择时也没有发起导航。现已补充返回 Partner Checkout 的客户端逻辑及服务端页面重定向，验证文件与 Connected-v5 API 正常保留。
+
+## 2026-12-30 — Partner Referral 查询 ID 验证
+
+对 `demo-20251229-001` 补录用户提供的 action referralToken 作为 `partner_referral_id`，通过 Partner Access Token 实际 GET `/v2/customer/partner-referrals/{partner_referral_id}`；HTTP 200，响应 ID 与请求 ID 相同，tracking_id 为该商户。PayPal-Debug-Id `f910225e5c6ba`。

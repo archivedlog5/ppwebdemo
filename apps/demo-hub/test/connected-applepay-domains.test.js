@@ -17,6 +17,7 @@ const records = [
   { tracking_id: 'pending', merchant_id: 'P', status: 'pending' },
 ];
 merchants.findByMerchantId = async id => records.find(m => m.merchant_id === id);
+merchants.findByTrackingId = async id => records.find(m => m.tracking_id === id);
 merchants.list = async () => records;
 merchants.upsertByTrackingId = async patch => {
   const existing = records.find(m => m.tracking_id === patch.tracking_id);
@@ -33,6 +34,10 @@ cp.cpRequest = async (url, opts) => {
     { rel: 'self', href: 'https://api-m.sandbox.paypal.com/v2/customer/partner-referrals/referral-id%3D' },
     { rel: 'action_url', href: 'https://www.sandbox.paypal.com/bizsignup/partner/entry?referralToken=referral-token%3D' },
   ] } };
+  if (url.startsWith('/v2/customer/partner-referrals/')) {
+    if (url.endsWith('denied')) return { ok: false, status: 403, debugId: 'debug-denied', data: { message: 'Referral access denied' } };
+    return { ok: true, status: 200, debugId: 'debug-referral-data', data: { referral_data: { tracking_id: records[0].tracking_id } } };
+  }
   if (opts.merchantId === 'B' && opts.method === 'POST') {
     return { ok: false, status: 422, data: { message: 'Test domain validation failed' }, debugId: 'debug-b' };
   }
@@ -188,4 +193,24 @@ test('create referral saves both identifiers for a ready merchant without exposi
   const list = await request('pp.cwen5.com', prefix + '/api/onboarding/merchants');
   assert.equal(json(list).merchants[0].referral_token, undefined);
   assert.equal(json(list).merchants[0].partner_referral_id, undefined);
+});
+test('Get Referral Data uses the saved URL-encoded ID and returns the raw response and Debug-Id', async () => {
+  records[0].partner_referral_id = 'id+/=';
+  const result = await request('pp.cwen5.com', prefix + '/api/onboarding/referral-data?tracking_id=' + records[0].tracking_id);
+  assert.equal(result.status, 200);
+  assert.deepEqual(calls.at(-1), { url: '/v2/customer/partner-referrals/id%2B%2F%3D' });
+  assert.deepEqual(json(result), { tracking_id: records[0].tracking_id, apiStatus: 200, debugId: 'debug-referral-data', response: { referral_data: { tracking_id: records[0].tracking_id } } });
+});
+test('Get Referral Data handles missing and unavailable IDs and preserves PayPal errors', async () => {
+  const url = prefix + '/api/onboarding/referral-data';
+  const count = calls.length;
+  assert.equal((await request('pp.cwen5.com', url)).status, 400);
+  assert.equal((await request('pp.cwen5.com', url + '?tracking_id=missing')).status, 404);
+  assert.equal((await request('pp.cwen5.com', url + '?tracking_id=' + records[2].tracking_id)).status, 404);
+  assert.equal(calls.length, count);
+  records[1].partner_referral_id = 'denied';
+  const denied = await request('pp.cwen5.com', url + '?tracking_id=' + records[1].tracking_id);
+  assert.equal(denied.status, 403);
+  assert.equal(json(denied).debugId, 'debug-denied');
+  assert.equal(json(denied).error, 'Referral access denied');
 });

@@ -533,3 +533,5 @@
 - [x] Unregister Domain 传正确的 merchantId、映射域名、provider_type 和 reason；错误状态及 Debug-Id 透传，未就绪商户拒绝，成功后 GET 刷新为 Not registered（3 项新增测试，PayPal API 使用模拟响应）。
 
 - [x] Create Referral 提取 action token / self ID、base64 字符与缺失链接兼容；JSON 保存最新 referral 后保留 ready 商户；HTTP 创建接口保存两字段、商户列表不返回标识（3 项新增测试）。
+
+- [x] Get Referral Data：使用保存的 URL-encoded ID、HTTP 200 原始响应和 Debug-Id、缺失 ID / 商户 / 上游错误、前端按钮显示与查询结果（3 项新增回归）。真实 Sandbox GET 对 `demo-20251229-001` 返回 200，ID 和 tracking_id 匹配；Debug-Id `f910225e5c6ba`。

@@ -131,7 +131,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 
 `status`：`pending`（链接已生成，商户未回来）、`ready`（可收款）、`not_ready`（已授权但不能收款，如邮箱未确认）。`merchant_id` 在 pending 时为 `null`。`products` 和 `capabilities` 来自 merchant-integrations 响应里的 `products[]`、`capabilities[]` 的名称和状态，原样保存，便于判断某支付方式是否开通。
 
-`referral_token` 由创建 referral 的 `action_url` 中 `referralToken`（或 `token`）提取；`partner_referral_id` 从 HATEOAS `self` 链接的 `/v2/customer/partner-referrals/{partner_referral_id}` 提取，保留完整 ID。后续使用 Partner Access Token 调用 GET 接口可读取所提交的 referral data 并刷新 action_url。两字段为可空 text，旧记录允许缺失；重复创建更新到最新 referral，已有 merchant_id/status 保留。商户列表及状态接口仅返回商户摘要，referral 标识保留在服务端。
+`referral_token` 由创建 referral 的 `action_url` 中 `referralToken`（或 `token`）提取；`partner_referral_id` 从 HATEOAS `self` 链接的 `/v2/customer/partner-referrals/{partner_referral_id}` 提取，保留完整 ID。Onboarding 商户行提供 Get Referral Data，通过 `GET /paypal/connected-v5/api/onboarding/referral-data?tracking_id=...` 查询已保存的 `partner_referral_id`，服务端使用 Partner Access Token 调用 `GET /v2/customer/partner-referrals/{partner_referral_id}`，在 Latest API response 显示原始响应、HTTP 状态和 PayPal-Debug-Id。此查询可刷新 action_url。两字段为可空 text，旧记录允许缺失；重复创建更新到最新 referral，已有 merchant_id/status 保留。商户列表及状态接口仅返回商户摘要，referral 标识保留在服务端。
 
 写入用"写临时文件再 rename"，避免半写损坏。
 

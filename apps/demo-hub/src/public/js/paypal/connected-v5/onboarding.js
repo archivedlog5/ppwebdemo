@@ -1,7 +1,7 @@
 /**
  * Connected Path — Onboarding 页面逻辑
  * window.DEMO = {
- *   urls: { createReferral, status, merchants }
+ *   urls: { createReferral, referralData, status, merchants }
  * }
  */
 ;(function () {
@@ -101,6 +101,13 @@
       btn.style.cssText = 'width:auto;padding:0 12px;min-height:30px;font-size:11px'
       btn.addEventListener('click', function () { checkStatus(m.tracking_id) })
       actions.appendChild(btn)
+      var referralBtn = document.createElement('button')
+      referralBtn.type = 'button'
+      referralBtn.className = 'pay-btn'
+      referralBtn.textContent = 'Get Referral Data'
+      referralBtn.style.cssText = 'width:auto;padding:0 12px;min-height:30px;font-size:11px;margin-top:4px'
+      referralBtn.addEventListener('click', function () { getReferralData(m.tracking_id, referralBtn) })
+      actions.appendChild(referralBtn)
       tr.appendChild(actions)
       tbody.appendChild(tr)
     })
@@ -143,6 +150,26 @@
       .catch(function (err) {
         showResult('✗ Status check failed: ' + (err.message || String(err)), 'error')
       })
+  }
+
+  async function getReferralData(trackingId, button) {
+    button.disabled = true
+    showResult('Getting referral data for ' + trackingId + '...', 'info')
+    try {
+      var url = window.DEMO.urls.referralData + '?tracking_id=' + encodeURIComponent(trackingId)
+      var response = await fetch(url)
+      var data = await response.json()
+      showDebug(data.debugId, data)
+      if (!response.ok || data.error) {
+        showResult('✗ ' + (data.error || 'Get referral data failed'), 'error')
+        return
+      }
+      showResult('✓ ' + trackingId + ' · Get Referral Data HTTP ' + data.apiStatus, 'success')
+    } catch (err) {
+      showResult('✗ Get referral data failed: ' + (err.message || String(err)), 'error')
+    } finally {
+      button.disabled = false
+    }
   }
 
   // ── 创建接入链接 ──────────────────────────────────────────────────────

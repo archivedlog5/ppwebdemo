@@ -219,7 +219,7 @@ PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP
 | `checkout-cp4` | `/paypal/connected-v5/checkout-cp4` | 商户标识在请求头 `PayPal-Auth-Assertion` |
 | `checkout-cp3` | `/paypal/connected-v5/checkout-cp3` | 商户标识在请求体 `purchase_units[0].payee.merchant_id` |
 
-API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/order/:orderID`、`checkout-cp4|checkout-cp3/card-client-token`。
+API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/referral-data`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/order/:orderID`、`checkout-cp4|checkout-cp3/card-client-token`。
 
 支持页面（非产品，无 product_key）：
 - `GET /paypal/connected-v5/onboarding/return` — Return URL 落地页：create-referral 的 `return_url` 带 `?tracking_id=`；页面按 `tracking_id` / `merchantIdInPayPal` 匹配本地记录（命中更新 merchant_id；无记录则新建 pending），随后自动刷新 merchant-integrations 状态（ready / not_ready / pending）并展示 Debug-Id

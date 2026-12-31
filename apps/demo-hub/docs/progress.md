@@ -1566,3 +1566,7 @@ CP3/CP4 共享 Apple Pay 域名区域新增 Unregister Domain，服务端使用�
 ## 2026-12-30 — Connected-v5 Referral 标识存储
 
 Create Referral 成功时提取并保存 `referral_token`（action URL）及 `partner_referral_id`（self link），通过 `tracking_id` upsert JSON 并保留已有商户状态。Supabase SQL 建表与增量迁移均增加 nullable text 字段；实际数据库迁移待执行。
+
+## 2026-12-30 — Connected-v5 Get Referral Data
+
+Onboarding 商户列表增加 Get Referral Data 按钮，按 tracking_id 查本地已保存的 partner_referral_id 并调用 PayPal v2 GET；显示 HTTP 状态、原始响应和 Debug-Id。已将用户提供的 token 与查询 ID 补录到本地 `demo-20251229-001` 记录，真实 Sandbox GET 返回 HTTP 200，返回 tracking_id 与查询 ID 均匹配。PayPal-Debug-Id `f910225e5c6ba`。本地 JSON 被 Git 忽略，服务器独立 JSON 需要单独同步，token 未进入 Git。

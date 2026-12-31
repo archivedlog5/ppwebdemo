@@ -3,6 +3,7 @@
  * 挂载：/paypal/connected-v5
  *   GET  /onboarding
  *   POST /api/onboarding/create-referral
+ *   GET  /api/onboarding/referral-data?tracking_id=
  *   GET  /api/onboarding/status?tracking_id=
  *   GET  /api/onboarding/merchants
  * 另外导出 handleOnboardingCompleted(eventBody) 供 webhook-listener 调用。
@@ -288,6 +289,24 @@ router.post("/api/onboarding/create-referral", async (req, res) => {
     });
   } catch (err) {
     console.error("[connected-v5/onboarding] create-referral error:", err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.get("/api/onboarding/referral-data", async (req, res) => {
+  try {
+    const trackingId = typeof req.query.tracking_id === "string" ? req.query.tracking_id.trim() : "";
+    if (!trackingId) return res.status(400).json({ error: "tracking_id required" });
+    const merchant = await merchants.findByTrackingId(trackingId);
+    if (!merchant) return res.status(404).json({ error: "merchant not found" });
+    if (!merchant.partner_referral_id) return res.status(404).json({ error: "No saved partner_referral_id for this merchant" });
+
+    const r = await cpRequest(`/v2/customer/partner-referrals/${encodeURIComponent(merchant.partner_referral_id)}`);
+    const result = { tracking_id: trackingId, apiStatus: r.status, debugId: r.debugId, response: r.data };
+    if (!r.ok) return res.status(r.status).json({ ...result, error: r.data?.message || "Get referral data failed" });
+    res.status(r.status).json(result);
+  } catch (err) {
+    console.error("[connected-v5/onboarding] referral-data error:", err.message);
     res.status(500).json({ error: err.message });
   }
 });
