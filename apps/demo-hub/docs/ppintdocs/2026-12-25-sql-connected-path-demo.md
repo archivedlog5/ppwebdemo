@@ -59,7 +59,8 @@ INSERT INTO demohub.products
 VALUES
   ('paypal', 'connected-v5', 'onboarding',   'Connected Path · Merchant Onboarding', 'Generate the Partner Referrals sign-up link, check merchant status, save onboarded merchants', true, 1),
   ('paypal', 'connected-v5', 'checkout-cp4', 'Connected Path · CP4 Checkout', 'Merchant identified by the PayPal-Auth-Assertion header; 7 payment methods on one page', true, 2),
-  ('paypal', 'connected-v5', 'checkout-cp3', 'Connected Path · CP3 Checkout', 'Merchant identified by payee.merchant_id; 7 payment methods on one page', true, 3)
+  ('paypal', 'connected-v5', 'checkout-cp3', 'Connected Path · CP3 Checkout', 'Merchant identified by payee.merchant_id; 7 payment methods on one page', true, 3),
+  ('paypal', 'connected-v5', 'webhook-display', 'Connected Path · Webhook Display', 'View Connected Path partner webhook events and signature verification', true, 4)
 ON CONFLICT (provider, sdk_version, product_key) DO NOTHING;
 ```
 

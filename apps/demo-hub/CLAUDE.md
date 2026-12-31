@@ -218,12 +218,12 @@ PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP
 | `onboarding` | `/paypal/connected-v5/onboarding` | Partner Referrals 生成接入链接、查 merchant-integrations、保存商户状态 |
 | `checkout-cp4` | `/paypal/connected-v5/checkout-cp4` | 商户标识在请求头 `PayPal-Auth-Assertion` |
 | `checkout-cp3` | `/paypal/connected-v5/checkout-cp3` | 商户标识在请求体 `purchase_units[0].payee.merchant_id` |
+| `webhook-display` | `/paypal/connected-v5/webhook-display` | 展示 Partner Webhook 事件、验签结果、Headers 和完整 JSON |
 
 API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboarding/referral-data`、`onboarding/status`、`onboarding/merchants`、`checkout-cp4|checkout-cp3/create-order|capture-order`、`checkout-cp4|checkout-cp3/order/:orderID`、`checkout-cp4|checkout-cp3/card-client-token`。
 
 支持页面（非产品，无 product_key）：
 - `POST /paypal/connected-v5/webhook-listener` — Partner App 专用 Webhook；设置 `PAYPAL_CP_WEBHOOK_ID` 后使用 Partner OAuth 验签；独立日志 `data/webhooks/connected-v5-webhooks.jsonl`。
-- `GET /paypal/connected-v5/webhook-display` — 展示事件时间、类型、验签状态、PayPal headers 和完整 JSON；Onboarding 页面提供入口。
 - `GET /paypal/connected-v5/onboarding/return` — Return URL 落地页：create-referral 的 `return_url` 带 `?tracking_id=`；页面按 `tracking_id` / `merchantIdInPayPal` 匹配本地记录（命中更新 merchant_id；无记录则新建 pending），随后自动刷新 merchant-integrations 状态（ready / not_ready / pending）并展示 Debug-Id
 - `GET /paypal/connected-v5/fee-table` — Fee Table base URI（HTML 说明页，占位费率 + 三个 URL 清单）
 - `/img/connected-v5-logo.png`（+ `.svg` 源文件）— Logo URL

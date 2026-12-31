@@ -1,6 +1,7 @@
 const express = require('express');
 const fs = require('fs').promises;
 const path = require('path');
+const { getProduct, getProviderProducts } = require('../../../config/products');
 const { cpRequest } = require('../../../config/paypal-cp');
 const { handleOnboardingCompleted } = require('./onboarding');
 
@@ -78,7 +79,13 @@ router.get('/webhook-display', async (req, res, next) => {
   }
   res.set('Cache-Control', 'no-store');
   res.render('paypal/jssdk-v5/webhook-display', {
-    pageTitle: 'Connected Path · Webhook Display',
+    pageTitle: getProduct('paypal', 'connected-v5', 'webhook-display')?.displayName ?? 'Connected Path · Webhook Display',
+    provider: 'paypal',
+    sdkVersion: 'connected-v5',
+    currentSdkVersion: 'connected-v5',
+    currentProductKey: 'webhook-display',
+    sidebarProducts: getProviderProducts('paypal'),
+    showSidebar: true,
     providerBadge: 'PayPal · Connected Path · Webhook Display',
     listenerUrl: 'https://pp.cwen5.com/paypal/connected-v5/webhook-listener',
     webhooks,

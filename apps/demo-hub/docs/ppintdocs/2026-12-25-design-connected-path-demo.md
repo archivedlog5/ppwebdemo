@@ -36,7 +36,7 @@ Referral 请求体要点：
 - `legal_consents = [{ type: SHARE_DATA_CONSENT, granted: true }]`。
 - 商户预填信息（邮箱、国家等）来自页面表单。
 
-Webhook：在 Partner REST App 中配置 `https://pp.cwen5.com/paypal/connected-v5/webhook-listener`，订阅 `MERCHANT.ONBOARDING.COMPLETED` 及需要测试的支付事件。将生成的 Webhook ID 设置为 `PAYPAL_CP_WEBHOOK_ID` 后重启服务，使用 Partner OAuth 验签。收到的事件独立保存至 `data/webhooks/connected-v5-webhooks.jsonl`，在 `/paypal/connected-v5/webhook-display` 查看（也可从 Onboarding 页面进入）。未配置 ID 时仍记录事件并标记 `NOT_CONFIGURED`；验签成功的 onboarding 事件按 `tracking_id` 或 merchant_id 刷新本地状态。
+Webhook：在 Partner REST App 中配置 `https://pp.cwen5.com/paypal/connected-v5/webhook-listener`，订阅 `MERCHANT.ONBOARDING.COMPLETED` 及需要测试的支付事件。将生成的 Webhook ID 设置为 `PAYPAL_CP_WEBHOOK_ID` 后重启服务，使用 Partner OAuth 验签。收到的事件独立保存至 `data/webhooks/connected-v5-webhooks.jsonl`，在 `/paypal/connected-v5/webhook-display` 查看（从首页产品卡片、侧边栏、移动端标签页或 Onboarding 页面进入；在 `demohub.products` 中登记 `webhook-display`，重启后加载）。未配置 ID 时仍记录事件并标记 `NOT_CONFIGURED`；验签成功的 onboarding 事件按 `tracking_id` 或 merchant_id 刷新本地状态。
 
 页面区域：①创建链接表单 ②链接结果（可复制、可 Open ↗ 新标签、可 `partner.js` 站内 mini-browser 弹窗） ③商户列表（状态、merchant_id、刷新按钮） ④最近一次 API 的 `PayPal-Debug-Id` 和原始响应折叠区。
 
