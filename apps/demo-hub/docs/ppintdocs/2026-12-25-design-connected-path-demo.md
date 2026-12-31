@@ -32,7 +32,7 @@
 Referral 请求体要点：
 - `tracking_id`、`partner_config_override.return_url`（带 `?tracking_id=<tracking_id>`，和可选 logo）。
 - `operations[0].operation = API_INTEGRATION`，`api_integration_preference.rest_api_integration`：`integration_method = PAYPAL`，`integration_type = THIRD_PARTY`，`third_party_details.features = [PAYMENT, REFUND, PARTNER_FEE]`（第一期固定，其余 features 放 todo）。
-- `products = [PPCP]`；需要卡的商户在后续迭代再评估 `ADVANCED_VAULTING`（见 todo）。
+- `products` 由 Onboarding 复选框决定，默认 `["EXPRESS_CHECKOUT"]`，可选 `PAYMENT_METHODS`（Apple Pay / Google Pay）、`ADVANCED_VAULTING`（保存付款方式，需与 EXPRESS_CHECKOUT 或 PPCP 同时申请）、`PPCP`（完整支付功能）。所勾选的数组原样发给 PayPal，至少选择一个，组合是否获批由 PayPal 决定。
 - `legal_consents = [{ type: SHARE_DATA_CONSENT, granted: true }]`。
 - 商户预填信息（邮箱、国家等）来自页面表单。
 

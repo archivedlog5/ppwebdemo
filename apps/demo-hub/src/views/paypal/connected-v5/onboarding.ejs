@@ -31,6 +31,23 @@
         <input id="referral-business-name" type="text" class="field-host" style="width:100%;box-sizing:border-box;padding:10px 12px;font-family:var(--font-mono);font-size:13px;color:var(--fg);outline:none" placeholder="Demo Shop" />
       </div>
     </div>
+    <fieldset style="border:1px solid var(--border);border-radius:8px;padding:12px;margin:0;min-width:0">
+      <legend class="field-label">products *</legend>
+      <div style="display:grid;gap:12px">
+        <% const referralProducts = [
+          ['EXPRESS_CHECKOUT', 'Standard PayPal checkout, including PayPal and basic card payments.'],
+          ['PAYMENT_METHODS', 'Alternative payment methods for merchants that need Apple Pay, Google Pay, or both.'],
+          ['ADVANCED_VAULTING', 'Save payment methods for future use. Requires EXPRESS_CHECKOUT or PPCP as well.'],
+          ['PPCP', 'PayPal Complete Payments, including Express Checkout, advanced card payments, Apple Pay, and Google Pay. Choose for the full feature set.'],
+        ]; %>
+        <% referralProducts.forEach(function([value, description]) { %>
+          <label style="display:flex;align-items:flex-start;gap:10px;cursor:pointer">
+            <input type="checkbox" name="referral-products" value="<%= value %>"<% if (value === 'EXPRESS_CHECKOUT') { %> checked<% } %> style="margin-top:4px;flex-shrink:0" />
+            <span style="min-width:0"><strong style="font-family:var(--font-mono);font-size:13px;overflow-wrap:anywhere"><%= value %></strong><br><span style="font-size:13px;color:var(--fg-muted);line-height:1.5"><%= description %></span></span>
+          </label>
+        <% }); %>
+      </div>
+    </fieldset>
     <div style="margin-top:12px">
       <button id="btn-create-referral" class="pay-btn pay-btn-paypal" type="button" style="width:auto;padding:0 20px">Create Referral Link</button>
     </div>

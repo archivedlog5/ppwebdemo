@@ -58,3 +58,35 @@ test('merchant list retries a gateway error and keeps the referral result separa
   assert.equal(elements['merchants-tbody'].children[0].children[0].textContent, 'saved');
   assert.equal(elements['referral-result'].textContent, 'Referral link created');
 });
+
+test('Create Referral sends the checked product values and requires a selection', async () => {
+  const elements = Object.fromEntries(['referral-tracking-id', 'referral-email', 'referral-country', 'referral-business-name', 'btn-create-referral', 'referral-result', 'debug-id', 'last-response'].map(id => [id, element()]));
+  elements['referral-tracking-id'].value = 'merchant-test';
+  let selected = [];
+  const requests = [];
+  const context = {
+    DEMO: { urls: { createReferral: '/create-referral' } },
+    document: {
+      getElementById: id => elements[id],
+      querySelectorAll: selector => {
+        assert.equal(selector, 'input[name="referral-products"]:checked');
+        return selected.map(value => ({ value }));
+      },
+      addEventListener() {},
+    },
+    fetch: async (url, options) => {
+      requests.push({ url, body: JSON.parse(options.body) });
+      return { json: async () => ({ error: 'Mock PayPal response' }) };
+    },
+    console: { log() {}, group() {}, groupEnd() {}, dir() {} },
+  };
+  context.window = context;
+  vm.runInNewContext(source.replace(/\}\)\(\)\s*$/, 'window.createReferral = createReferral\n})()'), context);
+  context.createReferral();
+  assert.equal(requests.length, 0);
+  assert.match(elements['referral-result'].textContent, /Select at least one product/);
+  selected = ['EXPRESS_CHECKOUT', 'ADVANCED_VAULTING'];
+  context.createReferral();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(requests, [{ url: '/create-referral', body: { tracking_id: 'merchant-test', products: selected } }]);
+});

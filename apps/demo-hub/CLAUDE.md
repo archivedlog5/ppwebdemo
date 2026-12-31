@@ -240,6 +240,7 @@ API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboard
 - 付款资格与错误处理：Buttons 分开判断 funding source、eligibility 与 render；Pay Later 同时支持 PAYLATER 和 CREDIT；ACDC 三字段渲染成功后启用提交，`getState().isFormValid` 前置校验；Apple/Google Pay 分别检查 SDK、浏览器和商户资格。Token 验证、最新测试见 `docs/test-cases.md` 与 `docs/debug-log.md`。
 - 商户数据：第一期存本地 JSON `data/connected-merchants.json`（加入 `.gitignore`），`onboarding/merchants` 返回全部商户；JSON 结构与 Supabase 表见 `docs/ppintdocs/2026-12-25-design-connected-path-demo.md` §5、`2026-12-25-sql-connected-path-demo.md`
 - Onboarding 商户列表：HTTP 502/503/504 自动重试一次，列表错误单独展示并保留已有列表和 Referral Link 创建结果；非 JSON 响应显示 HTTP 状态，Refresh 可手动重试。
+- Create Referral 表单提供四个 `products` 复选框（默认 `EXPRESS_CHECKOUT`，可选 `PAYMENT_METHODS`、`ADVANCED_VAULTING`、`PPCP`），附产品用途说明，提交所选数组；至少选择一个。
 - Onboarding 页 action_url 支持两种打开方式：普通跳转（Copy / Open ↗）和 `partner.js` mini-browser 弹窗（页面加载 partner.js，链接 `data-paypal-button="true"` + `target="PPFrame"` + `href=<action_url>&displayMode=minibrowser`）
 - 首页颜色：`paypal / connected-v5` 登记橙色 `#FB923C`（深档 `#EA580C` 预留），有意与蓝色家族区分
 

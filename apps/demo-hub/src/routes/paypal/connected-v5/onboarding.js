@@ -17,6 +17,7 @@ const { merchantDomain } = require("../../../config/connected-applepay-domains")
 const PROVIDER = "paypal";
 const SDK = "connected-v5";
 const KEY = "onboarding";
+const REFERRAL_PRODUCTS = ["EXPRESS_CHECKOUT", "PAYMENT_METHODS", "ADVANCED_VAULTING", "PPCP"];
 
 const router = Router();
 
@@ -26,7 +27,7 @@ function partnerId() {
 
 /** Partner Referrals v2 请求体（固定字段 + 可选预填） */
 function buildReferralBody(input, returnUrl) {
-  const { tracking_id, email_address, country, business_name } = input || {};
+  const { tracking_id, email_address, country, business_name, products = ["EXPRESS_CHECKOUT"] } = input || {};
   const body = {
     tracking_id,
     partner_config_override: { return_url: returnUrl },
@@ -44,7 +45,7 @@ function buildReferralBody(input, returnUrl) {
         },
       },
     ],
-    products: ["PPCP"],
+    products,
     legal_consents: [{ type: "SHARE_DATA_CONSENT", granted: true }],
   };
   if (email_address) body.email_address = email_address;
@@ -259,6 +260,12 @@ router.post("/api/onboarding/create-referral", async (req, res) => {
   try {
     const trackingId = (req.body.tracking_id || "").trim();
     if (!trackingId) return res.status(400).json({ error: "tracking_id required" });
+
+    const { products } = req.body;
+    if (products !== undefined && (!Array.isArray(products) || products.length === 0 ||
+        products.some(product => !REFERRAL_PRODUCTS.includes(product)))) {
+      return res.status(400).json({ error: "Select at least one supported product" });
+    }
 
     // return_url 带上 tracking_id：商户授权后跳回 Return 页，页面按 tracking_id + merchantIdInPayPal 自动更新本地记录
     const returnUrl = `${req.protocol}://${req.get("host")}/paypal/connected-v5/onboarding/return?tracking_id=${encodeURIComponent(trackingId)}`;

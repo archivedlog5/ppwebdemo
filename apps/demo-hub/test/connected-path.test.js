@@ -282,13 +282,15 @@ test("onboarding.buildReferralBody: 固定字段 + 可选预填", () => {
   assert.equal(rest.integration_method, "PAYPAL");
   assert.equal(rest.integration_type, "THIRD_PARTY");
   assert.deepEqual(rest.third_party_details.features, ["PAYMENT", "REFUND", "PARTNER_FEE"]);
-  assert.deepEqual(body.products, ["PPCP"]);
+  assert.deepEqual(body.products, ["EXPRESS_CHECKOUT"]);
   assert.deepEqual(body.legal_consents, [{ type: "SHARE_DATA_CONSENT", granted: true }]);
   assert.equal(body.email_address, "a@b.com");
   assert.equal(body.business_entity.business_name, "Demo Shop");
   assert.equal(body.business_entity.address.country_code, "US");
 
   const minimal = onboarding.buildReferralBody({ tracking_id: "t-2" }, "https://x/return");
+  assert.deepEqual(minimal.products, ["EXPRESS_CHECKOUT"]);
+  assert.deepEqual(onboarding.buildReferralBody({ tracking_id: "t-3", products: ["PAYMENT_METHODS", "PPCP"] }, "https://x/return").products, ["PAYMENT_METHODS", "PPCP"]);
   assert.equal(minimal.email_address, undefined);
   assert.equal(minimal.business_entity, undefined);
 });

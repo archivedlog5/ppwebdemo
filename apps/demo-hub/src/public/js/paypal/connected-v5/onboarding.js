@@ -203,8 +203,14 @@
       showResult('✗ tracking_id is required', 'error')
       return
     }
+    var products = Array.from(document.querySelectorAll('input[name="referral-products"]:checked'), function (input) { return input.value })
+    if (!products.length) {
+      showResult('✗ Select at least one product', 'error')
+      return
+    }
     var body = {
       tracking_id: trackingId,
+      products: products,
       email_address: ($('referral-email').value || '').trim() || undefined,
       country: ($('referral-country').value || '').trim() || undefined,
       business_name: ($('referral-business-name').value || '').trim() || undefined,

@@ -184,6 +184,7 @@ test('create referral saves both identifiers for a ready merchant without exposi
     method: 'POST', body: { tracking_id: 'demo-20251229-001' },
   });
   assert.equal(result.status, 200);
+  assert.deepEqual(calls.at(-1).body.products, ['EXPRESS_CHECKOUT']);
   assert.equal(json(result).referral_token, 'referral-token=');
   assert.equal(json(result).partner_referral_id, 'referral-id=');
   assert.equal(records[0].referral_token, 'referral-token=');
@@ -213,4 +214,26 @@ test('Get Referral Data handles missing and unavailable IDs and preserves PayPal
   assert.equal(denied.status, 403);
   assert.equal(json(denied).debugId, 'debug-denied');
   assert.equal(json(denied).error, 'Referral access denied');
+});
+
+
+test('onboarding shows four product checkboxes and forwards only selected products', async () => {
+  const page = await request('pp.cwen5.com', prefix + '/onboarding');
+  assert.equal(page.status, 200);
+  const html = page.body.toString();
+  for (const product of ['EXPRESS_CHECKOUT', 'PAYMENT_METHODS', 'ADVANCED_VAULTING', 'PPCP']) {
+    assert.match(html, new RegExp(`name="referral-products" value="${product}"${product === 'EXPRESS_CHECKOUT' ? ' checked' : ''} style=`));
+  }
+  const url = prefix + '/api/onboarding/create-referral';
+  for (const products of [['PPCP'], ['EXPRESS_CHECKOUT', 'ADVANCED_VAULTING'], ['PAYMENT_METHODS'], ['EXPRESS_CHECKOUT', 'PAYMENT_METHODS', 'ADVANCED_VAULTING', 'PPCP']]) {
+    const result = await request('pp.cwen5.com', url, { method: 'POST', body: { tracking_id: records[0].tracking_id, products } });
+    assert.equal(result.status, 200);
+    assert.deepEqual(calls.at(-1).body.products, products);
+  }
+  const count = calls.length;
+  for (const products of [[], 'PPCP', ['INVALID']]) {
+    const result = await request('pp.cwen5.com', url, { method: 'POST', body: { tracking_id: records[0].tracking_id, products } });
+    assert.equal(result.status, 400);
+  }
+  assert.equal(calls.length, count);
 });
