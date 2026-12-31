@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS demohub.connected_merchants (
   id                       uuid        PRIMARY KEY DEFAULT gen_random_uuid(),
   tracking_id              text        NOT NULL UNIQUE,
   merchant_id              text,
+  referral_token           text,
+  partner_referral_id      text,
   status                   text        NOT NULL DEFAULT 'pending'
                                        CHECK (status IN ('pending', 'ready', 'not_ready')),
   payments_receivable      boolean     NOT NULL DEFAULT false,
@@ -36,9 +38,18 @@ GRANT ALL ON demohub.connected_merchants TO service_role;
 
 说明：
 - `merchant_id` 在 `pending` 时为空，所以不加 `NOT NULL`，也不加唯一约束；唯一性靠 `tracking_id`。
+- `referral_token` 保存 `action_url` 的 `referralToken`（兼容 `token`），`partner_referral_id` 保存 `self` 链接中的 GET 查询 ID。旧记录允许 `NULL`；重复创建 referral 时更新为最近一次值，保留商户状态。
 - `products`、`capabilities` 存 merchant-integrations 响应里的名称和状态，原样 JSON。
 - `demohub` schema 已在 Supabase 的 Exposed schemas 里；这张表不对匿名角色开放，只由 demo-hub 后端用 service key 读写。
 - 触发器依赖 `public.update_updated_at()`（项目已有）。如果执行报函数不存在，先确认该函数在 `public` schema 下。
+
+### 已存在表的增量迁移
+
+```sql
+ALTER TABLE demohub.connected_merchants
+  ADD COLUMN IF NOT EXISTS referral_token text,
+  ADD COLUMN IF NOT EXISTS partner_referral_id text;
+```
 
 ## 2. 登记产品（首页卡片）
 

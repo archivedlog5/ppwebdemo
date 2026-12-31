@@ -18,10 +18,21 @@ const records = [
 ];
 merchants.findByMerchantId = async id => records.find(m => m.merchant_id === id);
 merchants.list = async () => records;
+merchants.upsertByTrackingId = async patch => {
+  const existing = records.find(m => m.tracking_id === patch.tracking_id);
+  if (existing) return Object.assign(existing, patch);
+  const created = { status: 'pending', merchant_id: null, ...patch };
+  records.push(created);
+  return created;
+};
 const calls = [];
 const registered = new Map();
 cp.cpRequest = async (url, opts) => {
   calls.push({ url, ...opts });
+  if (url === '/v2/customer/partner-referrals') return { ok: true, status: 201, debugId: 'debug-referral', data: { links: [
+    { rel: 'self', href: 'https://api-m.sandbox.paypal.com/v2/customer/partner-referrals/referral-id%3D' },
+    { rel: 'action_url', href: 'https://www.sandbox.paypal.com/bizsignup/partner/entry?referralToken=referral-token%3D' },
+  ] } };
   if (opts.merchantId === 'B' && opts.method === 'POST') {
     return { ok: false, status: 422, data: { message: 'Test domain validation failed' }, debugId: 'debug-b' };
   }
@@ -161,4 +172,20 @@ test('wallet domain matching handles nested response and ambiguous results', () 
   assert.equal(isRegistered({ wallet_domains: [{ provider_type: 'GOOGLE_PAY', domain_name: TEST_DOMAINS[0] }] }, TEST_DOMAINS[0]), false);
   assert.equal(isRegistered({ wallet_domains: [], total_pages: 2 }, TEST_DOMAINS[0]), null);
   assert.equal(isRegistered({}, TEST_DOMAINS[0]), null);
+});
+
+test('create referral saves both identifiers for a ready merchant without exposing them in the merchant list', async () => {
+  const result = await request('pp.cwen5.com', prefix + '/api/onboarding/create-referral', {
+    method: 'POST', body: { tracking_id: 'demo-20251229-001' },
+  });
+  assert.equal(result.status, 200);
+  assert.equal(json(result).referral_token, 'referral-token=');
+  assert.equal(json(result).partner_referral_id, 'referral-id=');
+  assert.equal(records[0].referral_token, 'referral-token=');
+  assert.equal(records[0].partner_referral_id, 'referral-id=');
+  assert.equal(records[0].status, 'ready');
+  assert.equal(records[0].merchant_id, 'A');
+  const list = await request('pp.cwen5.com', prefix + '/api/onboarding/merchants');
+  assert.equal(json(list).merchants[0].referral_token, undefined);
+  assert.equal(json(list).merchants[0].partner_referral_id, undefined);
 });

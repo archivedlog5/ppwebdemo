@@ -56,6 +56,32 @@ function buildReferralBody(input, returnUrl) {
   return body;
 }
 
+function extractReferralDetails(data) {
+  const links = Array.isArray(data?.links) ? data.links : [];
+  const actionUrl = links.find(link => link?.rel === "action_url")?.href || null;
+  const selfUrl = links.find(link => link?.rel === "self")?.href || null;
+  let referralToken = null;
+  let partnerReferralId = null;
+  try {
+    const params = new URL(actionUrl).searchParams;
+    const token = params.get("referralToken") || params.get("token");
+    // PayPal's opaque token can contain an unescaped base64 '+'.
+    referralToken = token ? token.replace(/ /g, "+") : null;
+  } catch (_) {}
+  try {
+    const path = new URL(selfUrl).pathname;
+    const prefix = "/v2/customer/partner-referrals/";
+    if (path.startsWith(prefix)) partnerReferralId = decodeURIComponent(path.slice(prefix.length)) || null;
+  } catch (_) {}
+  return { action_url: actionUrl, referral_token: referralToken, partner_referral_id: partnerReferralId };
+}
+
+// Keep the saved referral identifiers server-side; the action URL is returned when created.
+function merchantSummary(record) {
+  const { referral_token, partner_referral_id, ...summary } = record;
+  return summary;
+}
+
 /** merchant-integrations 查询响应里提取 merchant_id（兼容多种形状） */
 function extractMerchantId(data) {
   if (!data) return null;
@@ -246,23 +272,17 @@ router.post("/api/onboarding/create-referral", async (req, res) => {
       });
     }
 
-    const actionUrl =
-      (Array.isArray(r.data.links) && r.data.links.find((l) => l.rel === "action_url")?.href) ||
-      null;
-
-    // 新商户 → pending；已存在的记录不降级（保留 ready / merchant_id）
-    const existing = await merchants.findByTrackingId(trackingId);
-    if (!existing) {
-      await merchants.upsertByTrackingId({
-        tracking_id: trackingId,
-        merchant_id: null,
-        status: "pending",
-      });
-    }
+    const referral = extractReferralDetails(r.data);
+    // Record the latest referral without downgrading an existing merchant.
+    await merchants.upsertByTrackingId({
+      tracking_id: trackingId,
+      referral_token: referral.referral_token,
+      partner_referral_id: referral.partner_referral_id,
+    });
 
     res.json({
       tracking_id: trackingId,
-      action_url: actionUrl,
+      ...referral,
       debugId: r.debugId,
       response: r.data,
     });
@@ -288,7 +308,7 @@ router.get("/api/onboarding/status", async (req, res) => {
         response: result.responses,
       });
     }
-    res.json({ merchant: result.record, debugIds: result.debugIds, response: result.responses });
+    res.json({ merchant: merchantSummary(result.record), debugIds: result.debugIds, response: result.responses });
   } catch (err) {
     console.error("[connected-v5/onboarding] status error:", err.message);
     res.status(500).json({ error: err.message });
@@ -297,7 +317,7 @@ router.get("/api/onboarding/status", async (req, res) => {
 
 router.get("/api/onboarding/merchants", async (req, res) => {
   try {
-    res.json({ merchants: (await merchants.list()).map(m => ({ ...m, apple_pay_domain: merchantDomain(m) })) });
+    res.json({ merchants: (await merchants.list()).map(m => ({ ...merchantSummary(m), apple_pay_domain: merchantDomain(m) })) });
   } catch (err) {
     console.error("[connected-v5/onboarding] merchants error:", err.message);
     res.status(500).json({ error: err.message });
@@ -337,6 +357,7 @@ async function handleOnboardingCompleted(eventBody) {
 
 module.exports = router;
 module.exports.buildReferralBody = buildReferralBody;
+module.exports.extractReferralDetails = extractReferralDetails;
 module.exports.extractMerchantId = extractMerchantId;
 module.exports.deriveStatus = deriveStatus;
 module.exports.handleOnboardingCompleted = handleOnboardingCompleted;

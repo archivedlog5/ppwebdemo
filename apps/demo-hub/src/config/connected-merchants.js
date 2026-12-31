@@ -36,6 +36,8 @@ function normalize(record, existing) {
   const base = existing || {
     tracking_id: record.tracking_id,
     merchant_id: null,
+    referral_token: null,
+    partner_referral_id: null,
     status: "pending",
     payments_receivable: false,
     primary_email_confirmed: false,
@@ -45,6 +47,8 @@ function normalize(record, existing) {
   };
   const merged = { ...base, ...record, updated_at: now };
   if (merged.merchant_id === undefined) merged.merchant_id = null;
+  if (merged.referral_token === undefined) merged.referral_token = null;
+  if (merged.partner_referral_id === undefined) merged.partner_referral_id = null;
   if (!Array.isArray(merged.products)) merged.products = [];
   if (!Array.isArray(merged.capabilities)) merged.capabilities = [];
   return merged;

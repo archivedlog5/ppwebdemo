@@ -230,6 +230,31 @@ test("onboarding.extractMerchantId: 兼容常见响应形状", () => {
   assert.equal(onboarding.extractMerchantId(null), null);
 });
 
+test("onboarding.extractReferralDetails: 保存 action token 与 self ID，保留 base64 字符", () => {
+  const action = "https://www.sandbox.paypal.com/bizsignup/partner/entry?referralToken=YWJj+%2F%3D";
+  const result = onboarding.extractReferralDetails({ links: [
+    { rel: "action_url", href: action },
+    { rel: "self", href: "https://api-m.sandbox.paypal.com/v2/customer/partner-referrals/QUJD%2B%2F%3D" },
+  ] });
+  assert.deepEqual(result, { action_url: action, referral_token: "YWJj+/=", partner_referral_id: "QUJD+/=" });
+  assert.equal(onboarding.extractReferralDetails({ links: [{ rel: "action_url", href: "https://www.sandbox.paypal.com/signup?token=dGVzdA==" }] }).referral_token, "dGVzdA==");
+  assert.deepEqual(onboarding.extractReferralDetails({}), { action_url: null, referral_token: null, partner_referral_id: null });
+});
+
+test("connected-merchants: referral identifiers survive JSON writes and merchant status refresh", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cp-referral-"));
+  const file = path.join(dir, "connected-merchants.json");
+  process.env.CONNECTED_MERCHANTS_FILE = file;
+  await merchants.upsertByTrackingId({ tracking_id: "referral-test", referral_token: "first-token", partner_referral_id: "first-id" });
+  await merchants.updateByTrackingId("referral-test", { merchant_id: "M1", status: "ready" });
+  await merchants.upsertByTrackingId({ tracking_id: "referral-test", referral_token: "second-token", partner_referral_id: "second-id" });
+  const record = JSON.parse(fs.readFileSync(file, "utf8"))[0];
+  assert.equal(record.referral_token, "second-token");
+  assert.equal(record.partner_referral_id, "second-id");
+  assert.equal(record.merchant_id, "M1");
+  assert.equal(record.status, "ready");
+});
+
 test("onboarding.deriveStatus: 两个布尔都为 true 才是 ready", () => {
   assert.equal(
     onboarding.deriveStatus({ payments_receivable: true, primary_email_confirmed: true }),

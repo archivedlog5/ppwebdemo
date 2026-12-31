@@ -531,3 +531,5 @@
 - [x] 全部支付方式 eligible、混合 eligible（含 Credit-only）、全部不可用、Apple Pay 浏览器失败；检查后才显示 radio，钱包配置及 CardFields 实例复用（4 项新增前端回归）。
 
 - [x] Unregister Domain 传正确的 merchantId、映射域名、provider_type 和 reason；错误状态及 Debug-Id 透传，未就绪商户拒绝，成功后 GET 刷新为 Not registered（3 项新增测试，PayPal API 使用模拟响应）。
+
+- [x] Create Referral 提取 action token / self ID、base64 字符与缺失链接兼容；JSON 保存最新 referral 后保留 ready 商户；HTTP 创建接口保存两字段、商户列表不返回标识（3 项新增测试）。

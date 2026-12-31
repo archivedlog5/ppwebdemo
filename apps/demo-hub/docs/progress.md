@@ -1562,3 +1562,7 @@ CP3/CP4 使用纵向 radio 列表，当前支付控件保持在列表底部；Ve
 ## 2026-12-30 — Connected-v5 Apple Pay Unregister Domain
 
 CP3/CP4 共享 Apple Pay 域名区域新增 Unregister Domain，服务端使用当前商户和映射域名调用 Sandbox `/v1/customer/unregister-wallet-domain`，提交原因并在成功后重新查询 `page_size=50`。
+
+## 2026-12-30 — Connected-v5 Referral 标识存储
+
+Create Referral 成功时提取并保存 `referral_token`（action URL）及 `partner_referral_id`（self link），通过 `tracking_id` upsert JSON 并保留已有商户状态。Supabase SQL 建表与增量迁移均增加 nullable text 字段；实际数据库迁移待执行。
