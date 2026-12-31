@@ -45,10 +45,47 @@ function harness(paypal = {}) {
     console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
   };
   context.window = context;
-  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderMerchantSelect, updateApplePayDomain, PAYMENT_METHODS }\n})()'), context);
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderMerchantSelect, updateApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
   return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
+for (const [name, eligibility] of [['eligible', true], ['ineligible', false], ['eligibility error', new Error('check failed')]]) {
+  test(`Venmo radio visibility after SDK load: ${name}`, async () => {
+    const h = harness();
+    const row = element('label');
+    row.hidden = true;
+    const venmo = element('input');
+    venmo.value = 'venmo';
+    const paypal = element('input');
+    paypal.value = 'paypal';
+    const lookup = h.context.document.getElementById;
+    h.context.document.getElementById = id => ({ 'pm-venmo-row': row, 'pm-venmo': venmo, 'pm-paypal': paypal })[id] || lookup(id);
+    h.context.document.querySelectorAll = selector => selector.includes('payment-method') ? [paypal, venmo] : h.scripts.filter(script => script.isConnected);
+    h.state.merchantId = 'seller';
+    h.state.method = 'venmo';
+    h.setRadiosEnabled(true);
+    assert.equal(venmo.disabled, true);
+    const pending = h.ensureSdkLoaded('seller');
+    await tick();
+    let checkedFunding;
+    h.context.paypal = { FUNDING: { VENMO: 'venmo' }, Buttons: options => {
+      checkedFunding = options.fundingSource;
+      return { isEligible() { if (eligibility instanceof Error) throw eligibility; return eligibility; } };
+    } };
+    h.scripts[0].onload();
+    await pending;
+    assert.equal(checkedFunding, 'venmo');
+    assert.equal(row.hidden, eligibility !== true);
+    assert.equal(venmo.disabled, eligibility !== true);
+    assert.equal(h.state.method, eligibility === true ? 'venmo' : 'paypal');
+    if (eligibility !== true) assert.equal(paypal.checked, true);
+    h.clearSlots();
+    h.setRadiosEnabled(true);
+    assert.equal(row.hidden, true);
+    assert.equal(venmo.disabled, true);
+  });
+}
 
 function domainHarness(host, mode, target, merchantId) {
   const h = harness();

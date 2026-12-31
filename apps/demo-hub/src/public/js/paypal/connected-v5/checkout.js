@@ -35,6 +35,7 @@
     merchantGeneration: 0,
     applePayDomain: '',
     method: 'paypal',
+    venmoEligible: false,
     sdkMerchantId: '',   // 当前已加载 SDK 对应的商户（一个商户只加载一次全组件 SDK）
     sdkLoadingFor: '',
     sdkPromise: null,
@@ -184,6 +185,7 @@
     var container = $('payment-container')
     if (container) container.innerHTML = ''
     state.rendered = {}
+    setVenmoEligible(false)
   }
 
   function showMethod(methodKey) {
@@ -233,7 +235,38 @@
 
   function setRadiosEnabled(enabled) {
     var inputs = document.querySelectorAll('input[name="payment-method"]')
-    for (var i = 0; i < inputs.length; i++) inputs[i].disabled = !enabled
+    for (var i = 0; i < inputs.length; i++) {
+      inputs[i].disabled = !enabled || (inputs[i].value === 'venmo' && !state.venmoEligible)
+    }
+  }
+
+  function setVenmoEligible(eligible) {
+    state.venmoEligible = eligible
+    var row = $('pm-venmo-row')
+    var radio = $('pm-venmo')
+    if (row) row.hidden = !eligible
+    if (radio) radio.disabled = !eligible || !state.merchantId
+  }
+
+  function selectPayPalFallback() {
+    state.method = 'paypal'
+    var radio = $('pm-paypal')
+    if (radio) radio.checked = true
+  }
+
+  function checkVenmoEligibility() {
+    var eligible = false
+    try {
+      var sdk = window.paypal
+      if (sdk && typeof sdk.Buttons === 'function' && sdk.FUNDING && sdk.FUNDING.VENMO) {
+        eligible = sdk.Buttons({ fundingSource: sdk.FUNDING.VENMO }).isEligible() === true
+      }
+    } catch (err) {
+      console.warn('[CP-PROBE] Venmo eligibility check failed:', err.message || String(err))
+    }
+    console.log('[CP-PROBE] Venmo radio isEligible:', eligible)
+    setVenmoEligible(eligible)
+    if (!eligible && state.method === 'venmo') selectPayPalFallback()
   }
 
   function renderMerchantSelect(merchants) {
@@ -297,6 +330,7 @@
 
     sel.value = ''
     state.merchantId = ''
+    setVenmoEligible(false)
     setRadiosEnabled(false)
     showPlaceholder('Select a merchant first')
     var params = new URL(window.location.href).searchParams
@@ -489,6 +523,7 @@
       if (state.sdkPromise !== pending) return
       if (!window.paypal) throw new Error('PayPal SDK failed to initialize')
       state.sdkMerchantId = merchantId
+      checkVenmoEligibility()
     }).catch(function (err) {
       if (state.sdkPromise === pending) {
         state.sdkPromise = null
@@ -655,8 +690,15 @@
       var eligible = btn.isEligible()
       console.log('[CP-PROBE] ' + source.label + ' isEligible:', eligible)
       if (!eligible) {
+        if (source.funding === 'venmo') {
+          setVenmoEligible(false)
+          if (state.method === 'venmo' && slot.isConnected) {
+            selectPayPalFallback()
+            showMethod('paypal')
+          }
+          return 'ineligible'
+        }
         var reason = 'not eligible for the current merchant or buyer environment (isEligible=false)'
-        if (source.funding === 'venmo') reason += '; Venmo is US-only and sandbox availability can vary'
         showUnavailable(reason, slot, prefix)
         return 'ineligible'
       }

@@ -79,6 +79,37 @@ paypal-basic-card-container {
   max-width: 540px;
 }
 
+/* Connected-v5 checkout method list; the SDK button remains below the list. */
+.cp-method-options {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.cp-method-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
+  cursor: pointer;
+}
+
+.cp-method-option + .cp-method-option {
+  border-top: 1px solid var(--border);
+}
+
+.cp-method-option:has(input:checked) {
+  background: var(--surface2);
+}
+
+.cp-method-option[hidden] {
+  display: none;
+}
+
 /* Amount display */
 .amount-display {
   text-align: center;

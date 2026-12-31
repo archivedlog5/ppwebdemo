@@ -1550,3 +1550,7 @@ GET `/v1/customer/wallet-domains?page_size=50`；CP3/CP4 共享查询响应及 U
 ## 2026-12-30 — Connected-v5 Create Order 对账字段
 
 所有 CP3/CP4 支付方式的 `purchase_units[0]` 新增 UUID v4 `invoice_id` 及 `custom_id=connected-v5:<mode>:<merchantId>:<paymentMethod>`。
+
+## 2026-12-30 — Connected-v5 支付方式纵向列表与 Venmo eligibility
+
+CP3/CP4 使用纵向 radio 列表，当前支付控件保持在列表底部；Venmo 在商户 SDK 完成加载并确认 eligibility 后才显示，false/异常时隐藏，已选 Venmo 不可用时回退 PayPal。

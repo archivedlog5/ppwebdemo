@@ -74,6 +74,9 @@ for (const [mode, host, merchantId] of [['cp3', TEST_DOMAINS[0], 'A'], ['cp4', T
     assert.equal(result.status, 200);
     assert.match(result.body.toString(), /id="applepay-domain-panel"/);
     assert.match(result.body.toString(), /\/api\/applepay\/domains/);
+    assert.match(result.body.toString(), /id="method-radios" class="cp-method-options"/);
+    assert.match(result.body.toString(), /id="pm-venmo-row" class="cp-method-option" hidden/);
+    assert.ok(result.body.toString().indexOf('id="payment-container"') > result.body.toString().indexOf('id="pm-googlepay"'));
   });
   test(`${mode} checkout without a merchant redirects to the partner host`, async () => {
     const url = prefix + '/checkout-' + mode + '?currency=EUR&amount=42.50';

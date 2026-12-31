@@ -166,6 +166,10 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 
 2026-12-30 已在部署于 `pp.cwen5.com` 的沙盒 CP3 和 CP4 页面选择 ready 商户并切至 ACDC，确认 `<script data-cp-sdk>` 无 `data-client-token`，卡号、有效期与 CVV 的 PayPal iframe 已渲染。结论仅覆盖 SDK 初始化及字段渲染。通用 v5 指南展示无 Token 的 CardFields 集成，Partner 指南示例含 Token；现阶段保留原有初始化路径和后端探针。实际 create/capture、不同商户及 CP4 Auth-Assertion 的 Token 行为仍待沙盒交易验证。参考 [v5 CardFields](https://developer.paypal.com/v5/expanded/integrate)、[Partner ACDC](https://developer.paypal.com/platforms/checkout/advanced/integrate/)。
 
+## 付款方式列表
+
+CP3/CP4 的 radio 纵向单列显示，当前支付控件在列表下方。Venmo 初始隐藏，每次商户 SDK 加载后使用 `paypal.Buttons({ fundingSource: paypal.FUNDING.VENMO }).isEligible()` 检查；仅 eligible 时显示该 radio。切换商户重新隐藏并检查，恢复已选 Venmo 时若不可用则自动选择 PayPal。
+
 ## 2026-12-30 Apple Pay Partner 域名验证
 
 - 两个固定测试域名：`demo-20251229-001` → `cpmerchant1.cwen5.com`；后续测试商户 → `cpmerchant2.cwen5.com`。通过商户 `tracking_id` 计算映射，现有 JSON 数据无需迁移；每个商户仍独立使用 `merchantId` 作为 Auth-Assertion。
