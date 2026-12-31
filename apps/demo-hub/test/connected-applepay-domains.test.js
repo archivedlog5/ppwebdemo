@@ -25,6 +25,10 @@ cp.cpRequest = async (url, opts) => {
   if (opts.merchantId === 'B' && opts.method === 'POST') {
     return { ok: false, status: 422, data: { message: 'Test domain validation failed' }, debugId: 'debug-b' };
   }
+  if (url === '/v1/customer/unregister-wallet-domain') {
+    registered.delete(opts.merchantId);
+    return { ok: true, status: 200, data: opts.body, debugId: 'debug-unregister' };
+  }
   if (opts.method === 'POST') {
     registered.set(opts.merchantId, opts.body.domain.name);
     return { ok: true, status: 201, data: opts.body, debugId: 'debug-post' };
@@ -73,6 +77,7 @@ for (const [mode, host, merchantId] of [['cp3', TEST_DOMAINS[0], 'A'], ['cp4', T
     const result = await request(host, prefix + '/checkout-' + mode + '?merchantId=' + merchantId);
     assert.equal(result.status, 200);
     assert.match(result.body.toString(), /id="applepay-domain-panel"/);
+    assert.match(result.body.toString(), /id="applepay-domain-unregister"/);
     assert.match(result.body.toString(), /\/api\/applepay\/domains/);
     assert.match(result.body.toString(), /id="method-radios" class="cp-method-options"/);
     for (const method of ['paypal', 'paylater', 'venmo', 'bcdc', 'acdc', 'applepay', 'googlepay']) {
@@ -122,6 +127,28 @@ test('registration failure reports PayPal HTTP status, raw response and debug ID
   assert.equal(json(result).debugId, 'debug-b');
   assert.equal(json(result).domain, TEST_DOMAINS[1]);
   assert.deepEqual(calls.at(-1).body.domain, { name: TEST_DOMAINS[1] });
+});
+test('unregister sends the mapped domain and reason with merchant-specific authorization', async () => {
+  await request('pp.cwen5.com', endpoint, { method: 'POST', body: { merchantId: 'A' } });
+  const result = await request(TEST_DOMAINS[0], endpoint + '/unregister', { method: 'POST', body: { merchantId: 'A', domain: 'ignored.example' } });
+  assert.equal(result.status, 200);
+  assert.equal(json(result).debugId, 'debug-unregister');
+  assert.deepEqual(calls.at(-1), {
+    url: '/v1/customer/unregister-wallet-domain', method: 'POST', merchantId: 'A',
+    body: { provider_type: 'APPLE_PAY', domain: { name: TEST_DOMAINS[0] }, reason: 'Sandbox merchant requested to unregister the domain' },
+  });
+  const checked = await request(TEST_DOMAINS[0], endpoint + '?merchantId=A');
+  assert.equal(json(checked).registered, false);
+});
+test('unregister preserves an upstream error and rejects an unready merchant', async () => {
+  const result = await request('pp.cwen5.com', endpoint + '/unregister', { method: 'POST', body: { merchantId: 'B' } });
+  assert.equal(result.status, 422);
+  assert.equal(json(result).debugId, 'debug-b');
+  assert.equal(calls.at(-1).url, '/v1/customer/unregister-wallet-domain');
+  const count = calls.length;
+  const invalid = await request('pp.cwen5.com', endpoint + '/unregister', { method: 'POST', body: { merchantId: 'P' } });
+  assert.equal(invalid.status, 400);
+  assert.equal(calls.length, count);
 });
 test('missing and not-ready merchants never call PayPal', async () => {
   const count = calls.length;

@@ -476,11 +476,11 @@
       return true
     }
     if (host === state.applePayDomain && location.protocol === 'https:') window.history.replaceState(null, '', url)
-    inspectApplePayDomain(false)
+    inspectApplePayDomain('check')
     return false
   }
 
-  async function inspectApplePayDomain(register) {
+  async function inspectApplePayDomain(action) {
     if (!state.merchantId || !state.applePayDomain) return
     var generation = state.merchantGeneration
     var merchantId = state.merchantId
@@ -488,20 +488,23 @@
     var status = $('applepay-domain-status')
     var checkButton = $('applepay-domain-check')
     var registerButton = $('applepay-domain-register')
+    var unregisterButton = $('applepay-domain-unregister')
+    var modifying = action === 'register' || action === 'unregister'
+    var actionLabel = action === 'unregister' ? 'Unregister' : 'Register'
     var responses = {}
-    checkButton.disabled = registerButton.disabled = true
-    status.textContent = register ? 'Registering domain...' : 'Checking domain...'
+    checkButton.disabled = registerButton.disabled = unregisterButton.disabled = true
+    status.textContent = modifying ? actionLabel + 'ing domain...' : 'Checking domain...'
     try {
-      if (register) {
-        var registration = await fetch(endpoint, {
+      if (modifying) {
+        var actionResponse = await fetch(action === 'unregister' ? endpoint + '/unregister' : endpoint, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ merchantId: merchantId }),
         })
-        responses.register = await registration.json()
+        responses[action] = await actionResponse.json()
         if (state.merchantGeneration !== generation) return
-        showDebug(responses.register.debugId)
-        if (!registration.ok) throw new Error('Register HTTP ' + (responses.register.apiStatus || registration.status) + ' · ' + (responses.register.error || 'Request failed'))
+        showDebug(responses[action].debugId)
+        if (!actionResponse.ok) throw new Error(actionLabel + ' HTTP ' + (responses[action].apiStatus || actionResponse.status) + ' · ' + (responses[action].error || 'Request failed'))
       }
       var check = await fetch(endpoint + '?merchantId=' + encodeURIComponent(merchantId))
       responses.check = await check.json()
@@ -513,7 +516,7 @@
       var domains = responses.check.response && responses.check.response.wallet_domains
       var pageInfo = responses.check.pageSize ? ' · page_size=' + responses.check.pageSize : ''
       if (Array.isArray(domains)) pageInfo += ' · Domains returned: ' + domains.length
-      status.textContent = (register ? 'Register HTTP ' + responses.register.apiStatus + ' · ' : '') +
+      status.textContent = (modifying ? actionLabel + ' HTTP ' + responses[action].apiStatus + ' · ' : '') +
         'Check HTTP ' + responses.check.apiStatus + ' · ' + label + pageInfo
     } catch (err) {
       if (state.merchantGeneration === generation) status.textContent = 'Apple Pay domain API error: ' + (err.message || String(err))
@@ -521,7 +524,7 @@
       if (state.merchantGeneration === generation) {
         $('applepay-domain-response').textContent = JSON.stringify(responses, null, 2)
         $('applepay-domain-details').hidden = Object.keys(responses).length === 0
-        checkButton.disabled = registerButton.disabled = false
+        checkButton.disabled = registerButton.disabled = unregisterButton.disabled = false
       }
     }
   }
@@ -1219,8 +1222,10 @@
 
     var checkDomain = $('applepay-domain-check')
     var registerDomain = $('applepay-domain-register')
-    if (checkDomain) checkDomain.addEventListener('click', function () { inspectApplePayDomain(false) })
-    if (registerDomain) registerDomain.addEventListener('click', function () { inspectApplePayDomain(true) })
+    var unregisterDomain = $('applepay-domain-unregister')
+    if (checkDomain) checkDomain.addEventListener('click', function () { inspectApplePayDomain('check') })
+    if (registerDomain) registerDomain.addEventListener('click', function () { inspectApplePayDomain('register') })
+    if (unregisterDomain) unregisterDomain.addEventListener('click', function () { inspectApplePayDomain('unregister') })
 
     var radios = document.querySelectorAll('input[name="payment-method"]')
     for (var i = 0; i < radios.length; i++) {

@@ -529,3 +529,5 @@
 - [x] CP3/CP4 radio 纵向列表、Venmo 初始隐藏且付款控件位于列表之后；Venmo eligible / ineligible / eligibility 异常、切换商户时重置及不可用时回退 PayPal（3 项新增前端回归）。
 
 - [x] 全部支付方式 eligible、混合 eligible（含 Credit-only）、全部不可用、Apple Pay 浏览器失败；检查后才显示 radio，钱包配置及 CardFields 实例复用（4 项新增前端回归）。
+
+- [x] Unregister Domain 传正确的 merchantId、映射域名、provider_type 和 reason；错误状态及 Debug-Id 透传，未就绪商户拒绝，成功后 GET 刷新为 Not registered（3 项新增测试，PayPal API 使用模拟响应）。

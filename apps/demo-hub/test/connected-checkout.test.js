@@ -45,7 +45,7 @@ function harness(paypal = {}) {
     console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
   };
   context.window = context;
-  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderApplePay, renderGooglePay, renderMerchantSelect, updateApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderApplePay, renderGooglePay, renderMerchantSelect, updateApplePayDomain, inspectApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
   return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -181,7 +181,7 @@ test('Apple Pay browser failure hides only Apple Pay without calling its merchan
 function domainHarness(host, mode, target, merchantId) {
   const h = harness();
   const ids = {};
-  for (const id of ['applepay-domain-panel', 'applepay-domain-status', 'applepay-domain-details', 'applepay-domain-response', 'applepay-domain-name', 'applepay-domain-checkout', 'applepay-domain-check', 'applepay-domain-register', 'merchant-select']) ids[id] = element('div');
+  for (const id of ['applepay-domain-panel', 'applepay-domain-status', 'applepay-domain-details', 'applepay-domain-response', 'applepay-domain-name', 'applepay-domain-checkout', 'applepay-domain-check', 'applepay-domain-register', 'applepay-domain-unregister', 'merchant-select']) ids[id] = element('div');
   ids['merchant-select'].selectedOptions = [{ getAttribute: () => target }];
   const getElement = h.context.document.getElementById;
   h.context.document.getElementById = id => ids[id] || getElement(id);
@@ -226,6 +226,23 @@ test('merchant selection already on its mapped host checks domain without redire
   assert.deepEqual(h.requests, ['/domain-api?merchantId=B']);
   assert.match(h.ids['applepay-domain-status'].textContent, /Registered/);
   assert.match(h.ids['applepay-domain-status'].textContent, /page_size=50 · Domains returned: 1/);
+});
+test('unregister button action calls POST then refreshes the domain status with GET', async () => {
+  const h = domainHarness('cpmerchant2.cwen5.com', 'cp4', 'cpmerchant2.cwen5.com', 'B');
+  h.state.applePayDomain = 'cpmerchant2.cwen5.com';
+  const requests = [];
+  h.context.fetch = async (url, opts) => {
+    requests.push({ url, method: opts?.method || 'GET', body: opts?.body });
+    return { ok: true, json: async () => url.endsWith('/unregister') ? { apiStatus: 200 } : { registered: false, apiStatus: 200, pageSize: 50, response: { wallet_domains: [] } } };
+  };
+  await h.inspectApplePayDomain('unregister');
+  assert.deepEqual(requests, [
+    { url: '/domain-api/unregister', method: 'POST', body: JSON.stringify({ merchantId: 'B' }) },
+    { url: '/domain-api?merchantId=B', method: 'GET', body: undefined },
+  ]);
+  assert.match(h.ids['applepay-domain-status'].textContent, /Unregister HTTP 200 · Check HTTP 200 · Not registered/);
+  assert.match(h.ids['applepay-domain-response'].textContent, /"unregister"/);
+  assert.equal(h.ids['applepay-domain-unregister'].disabled, false);
 });
 for (const [mode, host] of [['cp3', 'cpmerchant1.cwen5.com'], ['cp4', 'cpmerchant2.cwen5.com']]) {
   test(`${mode} clears merchant selection and returns to the partner host`, () => {
