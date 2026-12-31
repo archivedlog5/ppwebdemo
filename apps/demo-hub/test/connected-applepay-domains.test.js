@@ -99,6 +99,8 @@ test('merchant list gives existing and subsequent merchants the assigned domains
 test('register and query use merchant-specific Auth Assertion inputs and server-selected domains', async () => {
   const beforeRegister = await request('pp.cwen5.com', endpoint + '?merchantId=A');
   assert.equal(json(beforeRegister).registered, false);
+  assert.equal(json(beforeRegister).pageSize, 50);
+  assert.deepEqual(calls.at(-1), { url: '/v1/customer/wallet-domains?page_size=50', method: 'GET', merchantId: 'A' });
   const registration = await request('pp.cwen5.com', endpoint, { method: 'POST', body: { merchantId: 'A', domain: 'ignored.example' } });
   assert.equal(registration.status, 201);
   assert.equal(json(registration).debugId, 'debug-post');
@@ -107,7 +109,7 @@ test('register and query use merchant-specific Auth Assertion inputs and server-
   assert.equal(json(afterRegister).registered, true);
   const other = await request(TEST_DOMAINS[1], endpoint + '?merchantId=B');
   assert.equal(json(other).registered, false);
-  assert.deepEqual(calls.at(-1), { url: '/v1/customer/wallet-domains', method: 'GET', merchantId: 'B' });
+  assert.deepEqual(calls.at(-1), { url: '/v1/customer/wallet-domains?page_size=50', method: 'GET', merchantId: 'B' });
 });
 test('registration failure reports PayPal HTTP status, raw response and debug ID', async () => {
   const result = await request('pp.cwen5.com', endpoint, { method: 'POST', body: { merchantId: 'B' } });

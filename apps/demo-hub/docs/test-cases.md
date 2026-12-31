@@ -521,3 +521,5 @@
 - [x] 两个商户域名取消选择回 pp，保留币种和金额，无 merchantId；pp 空选择不跳转；无效商户回 pp（4 项前端模拟）。
 - [x] 两个商户域名无选中商户的 CP3/CP4 页面、其他 PayPal v5/v6 Demo 和 onboarding 请求返回 pp（4 项 HTTP 回归）。
 - [x] 项目测试 60/60，部署后实际浏览器导航待复测。
+
+- [x] Apple Pay Check Domain 固定 `page_size=50`，POST 注册 URL 保持原路径，页面显示查询页大小和返回域名数量。

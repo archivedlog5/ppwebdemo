@@ -407,8 +407,11 @@
       if (!check.ok) throw new Error('Check HTTP ' + (responses.check.apiStatus || check.status) + ' · ' + (responses.check.error || 'Request failed'))
       var registered = responses.check.registered
       var label = registered === true ? 'Registered' : registered === false ? 'Not registered' : 'Registration status unknown — inspect API response'
+      var domains = responses.check.response && responses.check.response.wallet_domains
+      var pageInfo = responses.check.pageSize ? ' · page_size=' + responses.check.pageSize : ''
+      if (Array.isArray(domains)) pageInfo += ' · Domains returned: ' + domains.length
       status.textContent = (register ? 'Register HTTP ' + responses.register.apiStatus + ' · ' : '') +
-        'Check HTTP ' + responses.check.apiStatus + ' · ' + label
+        'Check HTTP ' + responses.check.apiStatus + ' · ' + label + pageInfo
     } catch (err) {
       if (state.merchantGeneration === generation) status.textContent = 'Apple Pay domain API error: ' + (err.message || String(err))
     } finally {

@@ -1542,3 +1542,7 @@ instance.on("paymentOptionSelected", function (event) {
 ## 2026-12-30 — Connected-v5 商户域名退出与 Demo 导航
 
 取消选择（Select a merchant）时保留 CP3/CP4、币种与金额并返回 `pp.cwen5.com`，URL 不带 `merchantId`；商户域名仅保留已选商户的 CP3/CP4 Checkout、Connected-v5 API 和静态资源，访问其他 PayPal Demo 或无商户 Checkout 时重定向至 `pp.cwen5.com`，主页仍走 `demo.cwen5.com`。 新增 8 项回归测试，项目测试 60/60。
+
+## 2026-12-30 — Apple Pay 域名查询 page_size
+
+GET `/v1/customer/wallet-domains?page_size=50`；CP3/CP4 共享查询响应及 UI 显示，POST 注册路径保持不变。

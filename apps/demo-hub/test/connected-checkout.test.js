@@ -66,7 +66,7 @@ function domainHarness(host, mode, target, merchantId) {
   const navigations = [], requests = [], history = [];
   h.context.location = { hostname: host, protocol: 'https:', href: `https://${host}/paypal/connected-v5/checkout-${mode}`, assign: url => navigations.push(url) };
   h.context.history = { replaceState: (_, __, url) => history.push(url) };
-  h.context.fetch = async url => { requests.push(url); return { ok: true, json: async () => ({ registered: true, apiStatus: 200 }) }; };
+  h.context.fetch = async url => { requests.push(url); return { ok: true, json: async () => ({ registered: true, apiStatus: 200, pageSize: 50, response: { wallet_domains: [{ domain_name: target }] } }) }; };
   h.state.merchantId = merchantId;
   h.state.method = 'applepay';
   return { ...h, ids, navigations, requests, history };
@@ -97,6 +97,7 @@ test('merchant selection already on its mapped host checks domain without redire
   assert.equal(h.navigations.length, 0);
   assert.deepEqual(h.requests, ['/domain-api?merchantId=B']);
   assert.match(h.ids['applepay-domain-status'].textContent, /Registered/);
+  assert.match(h.ids['applepay-domain-status'].textContent, /page_size=50 · Domains returned: 1/);
 });
 for (const [mode, host] of [['cp3', 'cpmerchant1.cwen5.com'], ['cp4', 'cpmerchant2.cwen5.com']]) {
   test(`${mode} clears merchant selection and returns to the partner host`, () => {

@@ -16,14 +16,19 @@ async function walletDomains(req, res) {
     const merchant = await merchants.findByMerchantId(merchantId);
     if (!merchant || merchant.status !== 'ready') return res.status(400).json({ error: 'Merchant is not ready or not found' });
     const domain = merchantDomain(merchant);
-    const r = await cpRequest('/v1/customer/wallet-domains', {
+    const pageSize = 50;
+    const path = '/v1/customer/wallet-domains' + (registering ? '' : `?page_size=${pageSize}`);
+    const r = await cpRequest(path, {
       method: req.method,
       merchantId,
       ...(registering ? { body: { provider_type: 'APPLE_PAY', domain: { name: domain } } } : {}),
     });
     const result = { domain, apiStatus: r.status, debugId: r.debugId, response: r.data };
     if (!r.ok) return res.status(r.status).json({ ...result, error: (r.data && r.data.message) || 'PayPal wallet-domains request failed' });
-    if (!registering) result.registered = isRegistered(r.data, domain);
+    if (!registering) {
+      result.pageSize = pageSize;
+      result.registered = isRegistered(r.data, domain);
+    }
     res.status(r.status === 204 ? 200 : r.status).json(result);
   } catch (err) {
     console.error('[connected-v5/applepay-domains]', err.message);
