@@ -1554,3 +1554,7 @@ GET `/v1/customer/wallet-domains?page_size=50`；CP3/CP4 共享查询响应及 U
 ## 2026-12-30 — Connected-v5 支付方式纵向列表与 Venmo eligibility
 
 CP3/CP4 使用纵向 radio 列表，当前支付控件保持在列表底部；Venmo 在商户 SDK 完成加载并确认 eligibility 后才显示，false/异常时隐藏，已选 Venmo 不可用时回退 PayPal。
+
+## 2026-12-30 — Connected-v5 所有支付方式预先检查资格
+
+所有支付方式 radio 初始隐藏；每个商户 PayPal SDK 加载后统一检查 PayPal/Pay Later+Credit/Venmo/BCDC Buttons、ACDC CardFields、Apple Pay 浏览器及 merchant config、Google Pay merchant config 与 isReadyToPay。仅 eligible 的 radio 显示，保留当前已选且 eligible 的方式，否则选中首个 eligible 方式；无 eligible 时显示提示。按钮仍在列表底部首次选中才渲染。Apple/Google 配置及 ACDC 实例复用资格检查所得结果。

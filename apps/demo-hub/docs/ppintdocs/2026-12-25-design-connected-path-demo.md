@@ -65,7 +65,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 ```
 
 - SDK 加载（每个商户只加载**一次**全组件 SDK，2026-12-29 改）：`https://www.paypal.com/sdk/js?client-id=<PARTNER_CLIENT_ID>&merchant-id=<SELLER_MERCHANT_ID>&components=buttons,card-fields,funding-eligibility,applepay,googlepay&enable-funding=paylater,credit,venmo&buyer-country=US&currency=...`，脚本标签加 `data-partner-attribution-id=<BN_CODE>`。
-- radio 切换**不再重载 SDK**（同 `jssdk-v5/buttons` 一次加载多组件模式）：每个支付方式一个持久 slot，首次选中才渲染对应控件，之后只切 `hidden`；Apple SDK 在页面 head 加载；Google Pay 的 `pay.google.com` SDK 在第一次选中 Google Pay 时才加载，多个初始化共享加载 Promise。
+- radio 切换**不再重载 SDK**（同 `jssdk-v5/buttons` 一次加载多组件模式）：每个支付方式一个持久 slot，首次选中才渲染对应控件，之后只切 `hidden`；Apple SDK 在页面 head 加载；Google Pay 的 `pay.google.com` SDK 在商户资格检查时加载，多个初始化共享加载 Promise。
 - 换商户才重载 SDK（`merchant-id` 在 SDK URL 里）：重载前先调用 `window.paypal.__internal_destroy__()` 销毁旧实例（否则 `paypal-buttons` custom element / zoid 监听残留导致 Bootstrap Error），再移除旧脚本、置空 `window.paypal`、加载新 SDK；清空 slots。
 - 每个 radio 首次渲染前按 SDK 能力检查资格，区分 SDK 加载、组件缺失、资格不足、检查及渲染异常；共享 SDK 失败清除 Promise 并提供重试入口。
 - Apple Pay 支持 `pp.cwen5.com` 和当前商户映射的 `cpmerchant1.cwen5.com` / `cpmerchant2.cwen5.com`；其他域名显示切换提示。
@@ -168,7 +168,7 @@ Return 页（`GET /paypal/connected-v5/onboarding/return`，2026-12-29 追加）
 
 ## 付款方式列表
 
-CP3/CP4 的 radio 纵向单列显示，当前支付控件在列表下方。Venmo 初始隐藏，每次商户 SDK 加载后使用 `paypal.Buttons({ fundingSource: paypal.FUNDING.VENMO }).isEligible()` 检查；仅 eligible 时显示该 radio。切换商户重新隐藏并检查，恢复已选 Venmo 时若不可用则自动选择 PayPal。
+CP3/CP4 的 radio 纵向单列显示，当前支付控件在列表下方。所有支付方式 radio 初始隐藏；每个商户 PayPal SDK 加载后统一检查 PayPal/Pay Later+Credit/Venmo/BCDC Buttons、ACDC CardFields、Apple Pay 浏览器及 merchant config、Google Pay merchant config 与 isReadyToPay。仅 eligible 的 radio 显示，保留当前已选且 eligible 的方式，否则选中首个 eligible 方式；无 eligible 时显示提示。按钮仍在列表底部首次选中才渲染。Apple/Google 配置及 ACDC 实例复用资格检查所得结果。
 
 ## 2026-12-30 Apple Pay Partner 域名验证
 

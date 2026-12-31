@@ -35,12 +35,13 @@
     merchantGeneration: 0,
     applePayDomain: '',
     method: 'paypal',
-    venmoEligible: false,
+    eligibleMethods: {},
     sdkMerchantId: '',   // 当前已加载 SDK 对应的商户（一个商户只加载一次全组件 SDK）
     sdkLoadingFor: '',
     sdkPromise: null,
     rendered: {},        // methodKey -> 是否已为该商户渲染过控件（radio 切换只切显示）
     cardFields: null,
+    cardFieldsReady: false,
     applepayInstance: null,
     applepayConfig: null,
     googlepayClient: null,
@@ -185,7 +186,8 @@
     var container = $('payment-container')
     if (container) container.innerHTML = ''
     state.rendered = {}
-    setVenmoEligible(false)
+    state.cardFieldsReady = false
+    resetMethodEligibility()
   }
 
   function showMethod(methodKey) {
@@ -236,37 +238,104 @@
   function setRadiosEnabled(enabled) {
     var inputs = document.querySelectorAll('input[name="payment-method"]')
     for (var i = 0; i < inputs.length; i++) {
-      inputs[i].disabled = !enabled || (inputs[i].value === 'venmo' && !state.venmoEligible)
+      inputs[i].disabled = !enabled || state.eligibleMethods[inputs[i].value] !== true
     }
   }
 
-  function setVenmoEligible(eligible) {
-    state.venmoEligible = eligible
-    var row = $('pm-venmo-row')
-    var radio = $('pm-venmo')
+  function setMethodEligible(method, eligible) {
+    state.eligibleMethods[method] = eligible
+    var row = $('pm-' + method + '-row')
+    var radio = $('pm-' + method)
     if (row) row.hidden = !eligible
     if (radio) radio.disabled = !eligible || !state.merchantId
   }
 
-  function selectPayPalFallback() {
-    state.method = 'paypal'
-    var radio = $('pm-paypal')
-    if (radio) radio.checked = true
+  function resetMethodEligibility() {
+    Object.keys(PAYMENT_METHODS).forEach(function (method) { setMethodEligible(method, false) })
   }
 
-  function checkVenmoEligibility() {
-    var eligible = false
+  function selectEligibleMethod() {
+    if (state.eligibleMethods[state.method] !== true) {
+      state.method = Object.keys(PAYMENT_METHODS).find(function (method) { return state.eligibleMethods[method] === true }) || ''
+    }
+    var radios = document.querySelectorAll('input[name="payment-method"]')
+    for (var i = 0; i < radios.length; i++) radios[i].checked = radios[i].value === state.method
+  }
+
+  function showEligibleMethod() {
+    selectEligibleMethod()
+    if (state.method) showMethod(state.method)
+    else showPlaceholder('No eligible payment methods for this merchant.')
+  }
+
+  function hideIneligibleMethod(method) {
+    if (!state.eligibleMethods[method]) return
+    setMethodEligible(method, false)
+    if (state.method === method) showEligibleMethod()
+  }
+
+  function buttonIsEligible(sdk, funding, expandCardForm) {
+    if (!sdk || typeof sdk.Buttons !== 'function' || !sdk.FUNDING || !sdk.FUNDING[funding]) return false
     try {
-      var sdk = window.paypal
-      if (sdk && typeof sdk.Buttons === 'function' && sdk.FUNDING && sdk.FUNDING.VENMO) {
-        eligible = sdk.Buttons({ fundingSource: sdk.FUNDING.VENMO }).isEligible() === true
+      var opts = { fundingSource: sdk.FUNDING[funding] }
+      if (expandCardForm) opts.expandCardForm = true
+      return sdk.Buttons(opts).isEligible() === true
+    } catch (err) {
+      console.warn('[CP-PROBE] ' + funding + ' eligibility check failed:', err.message || String(err))
+      return false
+    }
+  }
+
+  async function checkPaymentEligibility(sdk) {
+    var result = {
+      paypal: buttonIsEligible(sdk, 'PAYPAL'),
+      paylater: false,
+      venmo: buttonIsEligible(sdk, 'VENMO'),
+      bcdc: buttonIsEligible(sdk, 'CARD', true),
+      acdc: false,
+      applepay: false,
+      googlepay: false,
+    }
+    var paylater = buttonIsEligible(sdk, 'PAYLATER')
+    var credit = buttonIsEligible(sdk, 'CREDIT')
+    result.paylater = paylater || credit
+    try {
+      if (sdk && typeof sdk.CardFields === 'function') {
+        var generation = state.merchantGeneration
+        var cardFields = createCardFields(sdk, function () {
+          var button = $('acdc-pay-btn')
+          if (button && state.cardFieldsReady && generation === state.merchantGeneration) button.disabled = false
+        })
+        if (cardFields.isEligible() === true) result.acdc = cardFields
       }
     } catch (err) {
-      console.warn('[CP-PROBE] Venmo eligibility check failed:', err.message || String(err))
+      console.warn('[CP-PROBE] ACDC eligibility check failed:', err.message || String(err))
     }
-    console.log('[CP-PROBE] Venmo radio isEligible:', eligible)
-    setVenmoEligible(eligible)
-    if (!eligible && state.method === 'venmo') selectPayPalFallback()
+    var wallets = await Promise.allSettled([prepareApplePay(sdk), prepareGooglePay(sdk)])
+    wallets.forEach(function (wallet, index) {
+      var method = index === 0 ? 'applepay' : 'googlepay'
+      if (wallet.status === 'fulfilled') result[method] = wallet.value
+      else console.warn('[CP-PROBE] ' + method + ' eligibility check failed:', wallet.reason)
+    })
+    return result
+  }
+
+  function applyPaymentEligibility(result) {
+    state.cardFields = result.acdc || null
+    if (result.applepay) {
+      state.applepayInstance = result.applepay.instance
+      state.applepayConfig = result.applepay.config
+    }
+    if (result.googlepay) {
+      state.googlepayClient = result.googlepay.client
+      state.googlepayConfig = result.googlepay.config
+    }
+    Object.keys(PAYMENT_METHODS).forEach(function (method) {
+      var eligible = Boolean(result[method])
+      console.log('[CP-PROBE] ' + method + ' radio isEligible:', eligible)
+      setMethodEligible(method, eligible)
+    })
+    selectEligibleMethod()
   }
 
   function renderMerchantSelect(merchants) {
@@ -330,7 +399,7 @@
 
     sel.value = ''
     state.merchantId = ''
-    setVenmoEligible(false)
+    resetMethodEligibility()
     setRadiosEnabled(false)
     showPlaceholder('Select a merchant first')
     var params = new URL(window.location.href).searchParams
@@ -487,6 +556,7 @@
     for (var i = 0; i < old.length; i++) old[i].remove()
     window.paypal = undefined
     state.cardFields = null
+    state.cardFieldsReady = false
     state.applepayInstance = null
     state.applepayConfig = null
     state.googlepayConfig = null
@@ -522,8 +592,11 @@
     }).then(function () {
       if (state.sdkPromise !== pending) return
       if (!window.paypal) throw new Error('PayPal SDK failed to initialize')
+      return checkPaymentEligibility(window.paypal)
+    }).then(function (eligibility) {
+      if (state.sdkPromise !== pending) return
+      applyPaymentEligibility(eligibility)
       state.sdkMerchantId = merchantId
-      checkVenmoEligibility()
     }).catch(function (err) {
       if (state.sdkPromise === pending) {
         state.sdkPromise = null
@@ -607,25 +680,23 @@
   // ── 渲染入口 ─────────────────────────────────────────────────────────
   function renderCurrentMethod() {
     if (!state.merchantId) return
-    var method = PAYMENT_METHODS[state.method]
-    if (!method) return
     var merchantId = state.merchantId
     var merchantGeneration = state.merchantGeneration
     clearResult()
 
     // SDK 已为该商户加载过 → 直接显示对应控件（首次选中才初始化），不重载 SDK
     if (state.sdkMerchantId === merchantId && window.paypal) {
-      showMethod(state.method)
+      showEligibleMethod()
       return
     }
 
-    showPlaceholder('Loading ' + method.label + '...')
+    showPlaceholder('Checking payment method eligibility...')
     ensureSdkLoaded(merchantId)
       .then(function () {
         if (state.merchantGeneration !== merchantGeneration) return
         if (state.sdkMerchantId !== merchantId) return
         inspect('paypal SDK object (all components)', window.paypal)
-        showMethod(state.method)
+        showEligibleMethod()
       })
       .catch(function (err) {
         if (state.merchantGeneration !== merchantGeneration) return
@@ -656,6 +727,7 @@
       return renderFundingButton(source, method, methodKey, btnSlot)
     }))
     if (!slot.isConnected) return
+    if (results.every(function (result) { return result === 'ineligible' })) hideIneligibleMethod(methodKey)
     if (results.indexOf('rendered') !== -1) {
       results.forEach(function (result, index) {
         if (result === 'ineligible') buttonSlots[index].remove()
@@ -690,14 +762,6 @@
       var eligible = btn.isEligible()
       console.log('[CP-PROBE] ' + source.label + ' isEligible:', eligible)
       if (!eligible) {
-        if (source.funding === 'venmo') {
-          setVenmoEligible(false)
-          if (state.method === 'venmo' && slot.isConnected) {
-            selectPayPalFallback()
-            showMethod('paypal')
-          }
-          return 'ineligible'
-        }
         var reason = 'not eligible for the current merchant or buyer environment (isEligible=false)'
         showUnavailable(reason, slot, prefix)
         return 'ineligible'
@@ -730,6 +794,53 @@
     })
   }
 
+  function createCardFields(sdk, enablePayButton) {
+    return sdk.CardFields({
+      createOrder: function () {
+        return createOrderApi({
+          scaMethod: 'SCA_WHEN_REQUIRED',
+          cardholderName: ($('card-name') && $('card-name').value.trim()) || '',
+          billingAddress: window.DEMO.billing || {},
+        })
+      },
+      onApprove: function (data) {
+        var liabilityShift = data.liabilityShift
+        console.log('[CP-PROBE] ACDC 3DS liabilityShift (client):', liabilityShift)
+        if (!liabilityShift || liabilityShift === 'POSSIBLE') return doCapture(data.orderID)
+        return getOrderApi(data.orderID).then(function (result) {
+          if (result.error) throw new Error(result.error)
+          var authResult = (result.payment_source && result.payment_source.card && result.payment_source.card.authentication_result) || {}
+          var threeDS = authResult.three_d_secure || {}
+          var ls = authResult.liability_shift
+          var enrollment = threeDS.enrollment_status
+          var authStatus = threeDS.authentication_status
+          if (ls === 'NO' && (enrollment === 'N' || enrollment === 'U' || enrollment === 'B')) {
+            return doCapture(data.orderID)
+          }
+          if (ls === 'UNKNOWN') showResult('✗ 3D Secure unavailable — please retry.', 'error')
+          else showResult('✗ 3D Secure declined (enrollment: ' + enrollment + ', auth: ' + authStatus + ') — please try another card.', 'error')
+        })
+      },
+      onError: function (err) {
+        showResult('✗ ACDC payment error: ' + (err.message || String(err)), 'error')
+        enablePayButton()
+      },
+      onCancel: function () {
+        showResult('3D Secure cancelled — payment not completed.', 'error')
+        enablePayButton()
+      },
+      style: {
+        input: { 'font-family': "'Space Mono', monospace", 'font-size': '13px', color: 'inherit' },
+        '.invalid': { color: '#EF4455' },
+      },
+      inputEvents: {
+        onChange: function (data) {
+          if (data && data.fields) updateFieldStates(data.fields)
+        },
+      },
+    })
+  }
+
   async function renderCardFields(slot) {
     var prefix = 'ACDC Card unavailable: '
     var stage = 'CardFields initialization failed'
@@ -757,50 +868,10 @@
 
     var payBtn = slot.querySelector('#acdc-pay-btn')
     var fieldsReady = false
+    state.cardFieldsReady = false
     try {
-      var cardFields = window.paypal.CardFields({
-        createOrder: function () {
-          return createOrderApi({
-            scaMethod: 'SCA_WHEN_REQUIRED',
-            cardholderName: ($('card-name') && $('card-name').value.trim()) || '',
-            billingAddress: window.DEMO.billing || {},
-          })
-        },
-        onApprove: function (data) {
-          var liabilityShift = data.liabilityShift
-          console.log('[CP-PROBE] ACDC 3DS liabilityShift (client):', liabilityShift)
-          if (!liabilityShift || liabilityShift === 'POSSIBLE') return doCapture(data.orderID)
-          return getOrderApi(data.orderID).then(function (result) {
-            if (result.error) throw new Error(result.error)
-            var authResult = (result.payment_source && result.payment_source.card && result.payment_source.card.authentication_result) || {}
-            var threeDS = authResult.three_d_secure || {}
-            var ls = authResult.liability_shift
-            var enrollment = threeDS.enrollment_status
-            var authStatus = threeDS.authentication_status
-            if (ls === 'NO' && (enrollment === 'N' || enrollment === 'U' || enrollment === 'B')) {
-              return doCapture(data.orderID)
-            }
-            if (ls === 'UNKNOWN') showResult('✗ 3D Secure unavailable — please retry.', 'error')
-            else showResult('✗ 3D Secure declined (enrollment: ' + enrollment + ', auth: ' + authStatus + ') — please try another card.', 'error')
-          })
-        },
-        onError: function (err) {
-          showResult('✗ ACDC payment error: ' + (err.message || String(err)), 'error')
-          if (payBtn && fieldsReady) payBtn.disabled = false
-        },
-        onCancel: function () {
-          showResult('3D Secure cancelled — payment not completed.', 'error')
-          if (payBtn && fieldsReady) payBtn.disabled = false
-        },
-        style: {
-          input: { 'font-family': "'Space Mono', monospace", 'font-size': '13px', color: 'inherit' },
-          '.invalid': { color: '#EF4455' },
-        },
-        inputEvents: {
-          onChange: function (data) {
-            if (data && data.fields) updateFieldStates(data.fields)
-          },
-        },
+      var cardFields = state.cardFields || createCardFields(window.paypal, function () {
+        if (payBtn && fieldsReady) payBtn.disabled = false
       })
       inspect('CardFields instance', cardFields)
       stage = 'CardFields eligibility check failed'
@@ -808,6 +879,7 @@
       console.log('[CP-PROBE] ACDC isEligible:', eligible)
       if (!eligible) {
         showUnavailable('CardFields.isEligible() returned false for this merchant or buyer environment', slot, prefix)
+        hideIneligibleMethod('acdc')
         return
       }
       stage = 'CardFields rendering failed'
@@ -820,6 +892,7 @@
       state.cardFields = cardFields
       if (!payBtn) throw new Error('Pay Now button is missing')
       fieldsReady = true
+      state.cardFieldsReady = true
       payBtn.disabled = false
       payBtn.addEventListener('click', async function () {
         if (payBtn.disabled || !validateAmount()) return
@@ -854,6 +927,7 @@
     } catch (err) {
       if (!slot.isConnected) return
       state.cardFields = null
+      state.cardFieldsReady = false
       state.rendered.acdc = false
       showUnavailable(stage + ': ' + (err.message || String(err)), slot, prefix)
     }
@@ -864,60 +938,36 @@
   }
 
   // ── Apple Pay（旧 pp 域名及当前商户的测试域名）────────────────────────
-  function renderApplePay(slot) {
-    var unavailablePrefix = 'Apple Pay unavailable: '
+  async function prepareApplePay(sdk) {
+    if (!sdk || typeof sdk.Applepay !== 'function') throw new Error('PayPal SDK did not provide the Applepay component')
     if (location.hostname !== 'pp.cwen5.com' && location.hostname !== state.applePayDomain) {
-      showUnavailable('use the selected merchant domain ' + (state.applePayDomain || 'pp.cwen5.com') + ' (current host: ' + location.hostname + ')', slot, unavailablePrefix)
-      return
+      throw new Error('Apple Pay requires the selected merchant domain')
     }
-    if (!window.customElements || !window.customElements.get('apple-pay-button')) {
-      showUnavailable('Apple Pay SDK was not loaded or initialized', slot, unavailablePrefix)
-      return
-    }
-    if (!window.ApplePaySession) {
-      showUnavailable('Apple Pay JS API is unavailable (ApplePaySession missing)', slot, unavailablePrefix)
-      return
-    }
-    if (!window.ApplePaySession.supportsVersion(4)) {
-      showUnavailable('Apple Pay session version 4 is unsupported', slot, unavailablePrefix)
-      return
-    }
-    if (!window.ApplePaySession.canMakePayments()) {
-      showUnavailable('this device or browser cannot make Apple Pay payments', slot, unavailablePrefix)
-      return
-    }
-    if (!window.paypal.Applepay) {
-      showUnavailable('PayPal SDK did not provide the Applepay component', slot, unavailablePrefix)
-      return
-    }
-    slot.innerHTML = '<div id="applepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Apple Pay...</span></div>'
+    if (!window.customElements || !window.customElements.get('apple-pay-button')) throw new Error('Apple Pay SDK was not loaded or initialized')
+    if (!window.ApplePaySession) throw new Error('ApplePaySession is unavailable')
+    if (!window.ApplePaySession.supportsVersion(4)) throw new Error('Apple Pay session version 4 is unsupported')
+    if (!window.ApplePaySession.canMakePayments()) throw new Error('this device or browser cannot make Apple Pay payments')
+    var instance = sdk.Applepay()
+    var config = await instance.config()
+    inspect('applepay.config()', config)
+    if (!config || config.isEligible !== true) throw new Error('merchant is not eligible for Apple Pay')
+    return { instance: instance, config: config }
+  }
 
-    var applepay = window.paypal.Applepay()
-    applepay.config().then(function (config) {
-      if (!slot.isConnected) return
-      inspect('applepay.config()', config)
-      if (!config || config.isEligible !== true) {
-        showUnavailable('merchant is not eligible for Apple Pay', slot, unavailablePrefix)
-        return
-      }
-      state.applepayInstance = applepay
-      state.applepayConfig = config
-      var el = $('applepay-button-container')
-      if (!el) return
-      el.classList.remove('sdk-loading')
-      el.innerHTML = ''
-      var btn = document.createElement('apple-pay-button')
-      btn.setAttribute('buttonstyle', 'black')
-      btn.setAttribute('type', 'buy')
-      btn.setAttribute('locale', 'en')
-      btn.style.width = '100%'
-      btn.style.height = '44px'
-      btn.addEventListener('click', function () { onApplePayClick() })
-      el.appendChild(btn)
-    }).catch(function (err) {
-      if (!slot.isConnected) return
-      showUnavailable('PayPal Apple Pay config error: ' + (err.message || String(err)), slot, unavailablePrefix)
-    })
+  function renderApplePay(slot) {
+    if (!state.applepayInstance || !state.applepayConfig) {
+      hideIneligibleMethod('applepay')
+      return
+    }
+    var btn = document.createElement('apple-pay-button')
+    btn.setAttribute('buttonstyle', 'black')
+    btn.setAttribute('type', 'buy')
+    btn.setAttribute('locale', 'en')
+    btn.style.width = '100%'
+    btn.style.height = '44px'
+    btn.addEventListener('click', function () { onApplePayClick() })
+    slot.innerHTML = ''
+    slot.appendChild(btn)
   }
 
   function onApplePayClick() {
@@ -1018,66 +1068,45 @@
     return googlePaySdkPromise
   }
 
-  function renderGooglePay(slot) {
-    var unavailablePrefix = 'Google Pay unavailable: '
-    var errorStage = 'Google Pay SDK load failed'
-    slot.innerHTML = '<div id="googlepay-button-container" class="sdk-loading"><div class="sdk-spinner"></div><span>Loading Google Pay...</span></div>'
-
-    ensureGooglePaySdk().then(function () {
-      if (!slot.isConnected) return
-      errorStage = 'Google Pay SDK initialization failed'
-      if (!hasGooglePaySdk()) {
-        throw new Error('PaymentsClient is unavailable')
-      }
-      if (!window.paypal || typeof window.paypal.Googlepay !== 'function') {
-        showUnavailable('PayPal SDK did not provide the Googlepay component', slot, unavailablePrefix)
-        return
-      }
-      var client = new google.payments.api.PaymentsClient({ environment: 'TEST' })
-
-      errorStage = 'PayPal merchant config error'
-      return window.paypal.Googlepay().config().then(function (config) {
-        if (!slot.isConnected) return
-        inspect('googlepay.config()', config)
-        if (!config || !Array.isArray(config.allowedPaymentMethods) || !config.allowedPaymentMethods.length ||
-            !config.merchantInfo || typeof config.merchantInfo !== 'object' || Array.isArray(config.merchantInfo)) {
-          throw new Error('allowedPaymentMethods or merchantInfo is missing or invalid')
-        }
-        errorStage = 'Google Pay readiness check failed'
-        return client.isReadyToPay({
-          apiVersion: 2,
-          apiVersionMinor: 0,
-          allowedPaymentMethods: config.allowedPaymentMethods,
-        }).then(function (resp) {
-          if (!slot.isConnected) return
-          console.log('[CP-PROBE] google isReadyToPay:', resp)
-          if (!resp || resp.result !== true) {
-            showUnavailable('this device or browser cannot make Google Pay payments with the supported payment methods', slot, unavailablePrefix)
-            return
-          }
-          var el = $('googlepay-button-container')
-          if (!el) return
-          errorStage = 'Google Pay button rendering failed'
-          el.classList.remove('sdk-loading')
-          el.innerHTML = ''
-          var btn = client.createButton({
-            buttonColor: 'black',
-            buttonType: 'pay',
-            buttonSizeMode: 'fill',
-            onClick: function () { onGooglePayClick() },
-          })
-          el.appendChild(btn)
-          state.googlepayClient = client
-          state.googlepayConfig = config
-        })
-      })
-    }).catch(function (err) {
-      if (!slot.isConnected) return
-      var detail = (err && (err.statusMessage || err.message)) || String(err)
-      if (err && err.statusCode) detail = err.statusCode + ': ' + detail
-      showUnavailable(errorStage + ': ' + detail, slot, unavailablePrefix)
-      state.rendered.googlepay = false
+  async function prepareGooglePay(sdk) {
+    if (!sdk || typeof sdk.Googlepay !== 'function') throw new Error('PayPal SDK did not provide the Googlepay component')
+    await ensureGooglePaySdk()
+    if (!hasGooglePaySdk()) throw new Error('Google Pay PaymentsClient is unavailable')
+    var client = new window.google.payments.api.PaymentsClient({ environment: 'TEST' })
+    var config = await sdk.Googlepay().config()
+    inspect('googlepay.config()', config)
+    if (!config || !Array.isArray(config.allowedPaymentMethods) || !config.allowedPaymentMethods.length ||
+        !config.merchantInfo || typeof config.merchantInfo !== 'object' || Array.isArray(config.merchantInfo)) {
+      throw new Error('allowedPaymentMethods or merchantInfo is missing or invalid')
+    }
+    var resp = await client.isReadyToPay({
+      apiVersion: 2,
+      apiVersionMinor: 0,
+      allowedPaymentMethods: config.allowedPaymentMethods,
     })
+    console.log('[CP-PROBE] google isReadyToPay:', resp)
+    if (!resp || resp.result !== true) throw new Error('this device or browser cannot make Google Pay payments with the supported payment methods')
+    return { client: client, config: config }
+  }
+
+  function renderGooglePay(slot) {
+    if (!state.googlepayClient || !state.googlepayConfig) {
+      hideIneligibleMethod('googlepay')
+      return
+    }
+    try {
+      var btn = state.googlepayClient.createButton({
+        buttonColor: 'black',
+        buttonType: 'pay',
+        buttonSizeMode: 'fill',
+        onClick: function () { onGooglePayClick() },
+      })
+      slot.innerHTML = ''
+      slot.appendChild(btn)
+    } catch (err) {
+      showUnavailable('button rendering failed: ' + (err.message || String(err)), slot, 'Google Pay unavailable: ')
+      state.rendered.googlepay = false
+    }
   }
 
   function onGooglePayClick() {

@@ -45,7 +45,7 @@ function harness(paypal = {}) {
     console: { log() {}, warn() {}, group() {}, groupEnd() {}, dir() {} },
   };
   context.window = context;
-  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderMerchantSelect, updateApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
+  vm.runInNewContext(checkout.replace(/\}\)\(\)\s*$/, 'window.testHooks = { state, ensureSdkLoaded, renderCurrentMethod, renderButtons, renderCardFields, renderApplePay, renderGooglePay, renderMerchantSelect, updateApplePayDomain, clearSlots, setRadiosEnabled, PAYMENT_METHODS }\n})()'), context);
   return { ...context.testHooks, context, scripts, result, placeholder, slot, payButton };
 }
 const tick = () => new Promise(resolve => setImmediate(resolve));
@@ -69,7 +69,8 @@ for (const [name, eligibility] of [['eligible', true], ['ineligible', false], ['
     const pending = h.ensureSdkLoaded('seller');
     await tick();
     let checkedFunding;
-    h.context.paypal = { FUNDING: { VENMO: 'venmo' }, Buttons: options => {
+    h.context.paypal = { FUNDING: { PAYPAL: 'paypal', VENMO: 'venmo' }, Buttons: options => {
+      if (options.fundingSource === 'paypal') return { isEligible: () => true };
       checkedFunding = options.fundingSource;
       return { isEligible() { if (eligibility instanceof Error) throw eligibility; return eligibility; } };
     } };
@@ -86,6 +87,96 @@ for (const [name, eligibility] of [['eligible', true], ['ineligible', false], ['
     assert.equal(venmo.disabled, true);
   });
 }
+
+function eligibilityHarness(options = {}) {
+  const h = harness();
+  const ids = {};
+  const radios = [];
+  const methods = Object.keys(h.PAYMENT_METHODS);
+  for (const method of methods) {
+    ids[`pm-${method}-row`] = element('label');
+    ids[`pm-${method}-row`].hidden = true;
+    const radio = element('input');
+    radio.value = method;
+    ids[`pm-${method}`] = radio;
+    radios.push(radio);
+  }
+  const lookup = h.context.document.getElementById;
+  h.context.document.getElementById = id => ids[id] || lookup(id);
+  h.context.document.querySelectorAll = selector => selector.includes('payment-method') ? radios : h.scripts.filter(script => script.isConnected);
+  h.context.location = { hostname: 'pp.cwen5.com' };
+  h.context.customElements = { get: () => function AppleButton() {} };
+  h.context.ApplePaySession = { supportsVersion: () => true, canMakePayments: () => options.appleDevice !== false };
+  const calls = { apple: 0, google: 0, ready: 0, cards: 0, buttonsRendered: 0 };
+  const config = { allowedPaymentMethods: [{ type: 'CARD' }], merchantInfo: {} };
+  h.context.google = { payments: { api: { PaymentsClient: function () {
+    this.isReadyToPay = request => {
+      calls.ready++;
+      assert.equal('existingPaymentMethodRequired' in request, false);
+      return Promise.resolve({ result: options.google !== false });
+    };
+    this.createButton = () => element('google-button');
+  } } } };
+  const sdk = {
+    FUNDING: { PAYPAL: 'paypal', PAYLATER: 'paylater', CREDIT: 'credit', VENMO: 'venmo', CARD: 'card' },
+    Buttons: opts => ({ isEligible: () => !options.unavailableFunding?.includes(opts.fundingSource), render: () => { calls.buttonsRendered++; } }),
+    CardFields: () => { calls.cards++; return cardFields({ eligible: options.acdc !== false }); },
+    Applepay: () => ({ config: () => { calls.apple++; return options.appleError ? Promise.reject(Error('config failed')) : Promise.resolve({ isEligible: options.apple !== false }); } }),
+    Googlepay: () => ({ config: () => { calls.google++; return Promise.resolve(config); } }),
+  };
+  h.state.merchantId = 'seller';
+  h.state.method = options.selected || 'paypal';
+  async function load() {
+    h.setRadiosEnabled(true);
+    assert.ok(radios.every(radio => radio.disabled));
+    const pending = h.ensureSdkLoaded('seller');
+    await tick();
+    h.context.paypal = sdk;
+    h.scripts.at(-1).onload();
+    await pending;
+  }
+  return { ...h, ids, methods, calls, load };
+}
+test('all eligible methods appear after preflight and wallets and CardFields reuse their checked configurations', async () => {
+  const h = eligibilityHarness({ selected: 'googlepay' });
+  await h.load();
+  for (const method of h.methods) {
+    assert.equal(h.ids[`pm-${method}-row`].hidden, false, method);
+    assert.equal(h.ids[`pm-${method}`].disabled, false, method);
+  }
+  assert.equal(h.state.method, 'googlepay');
+  assert.equal(h.calls.buttonsRendered, 0);
+  h.renderApplePay(h.slot);
+  assert.equal(h.slot.children[0].tag, 'apple-pay-button');
+  h.renderGooglePay(h.slot);
+  assert.equal(h.slot.children[0].tag, 'google-button');
+  await h.renderCardFields(h.slot);
+  assert.deepEqual(h.calls, { apple: 1, google: 1, ready: 1, cards: 1, buttonsRendered: 0 });
+  h.clearSlots();
+  assert.ok(h.methods.every(method => h.ids[`pm-${method}-row`].hidden));
+});
+test('ineligible methods stay hidden, Credit can qualify Pay Later, and fallback uses first eligible method', async () => {
+  const h = eligibilityHarness({ unavailableFunding: ['paypal', 'paylater', 'venmo', 'card'], acdc: false, apple: false, google: false });
+  await h.load();
+  for (const method of h.methods) assert.equal(h.ids[`pm-${method}-row`].hidden, method !== 'paylater', method);
+  assert.equal(h.state.method, 'paylater');
+  assert.equal(h.ids['pm-paylater'].checked, true);
+});
+test('no eligible payment method leaves no radio selected, and wallet rejection does not abort the SDK', async () => {
+  const h = eligibilityHarness({ unavailableFunding: ['paypal', 'paylater', 'credit', 'venmo', 'card'], acdc: false, appleError: true, google: false });
+  await h.load();
+  assert.equal(h.state.sdkMerchantId, 'seller');
+  assert.equal(h.state.method, '');
+  assert.ok(h.methods.every(method => h.ids[`pm-${method}-row`].hidden && !h.ids[`pm-${method}`].checked));
+});
+test('Apple Pay browser failure hides only Apple Pay without calling its merchant config', async () => {
+  const h = eligibilityHarness({ appleDevice: false, selected: 'applepay' });
+  await h.load();
+  assert.equal(h.ids['pm-applepay-row'].hidden, true);
+  assert.equal(h.ids['pm-googlepay-row'].hidden, false);
+  assert.equal(h.calls.apple, 0);
+  assert.equal(h.state.method, 'paypal');
+});
 
 function domainHarness(host, mode, target, merchantId) {
   const h = harness();
