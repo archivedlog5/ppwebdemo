@@ -511,7 +511,7 @@ npm run dev        # 独立运行，http://localhost:3000
 npm run dev:demo-hub
 ```
 
-nodemon 监听文件变更自动重启。修改路由/视图后终端会显示重启信息。
+nodemon 仅监听 `src/` 源码目录，匹配的源码文件变更自动重启。`data/` 下的商户 JSON 和 Webhook 日志更新不会重启服务。生产环境可使用 `npm start` 启动，无文件监听。
 
 ## 新增支付产品 Demo
 
