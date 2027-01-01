@@ -6,7 +6,7 @@
 
 ## PayPal Connected Path（connected-v5）（2026-12-29）
 
-> 文档：`docs/ppintdocs/`（需求 / 设计 / 计划 v2 / SQL / todo）· 测试：`apps/demo-hub/test/connected-path.test.js`、`apps/demo-hub/test/connected-checkout.test.js`（`npm test`）
+> 文档：`docs/ppintdocs/connected_path/`（需求 / 设计 / 计划 v2 / SQL / todo）· 测试：`apps/demo-hub/test/connected-path.test.js`、`apps/demo-hub/test/connected-checkout.test.js`（`npm test`）
 
 - [x] **CP-1** — 共享模块 `config/paypal-cp.js`、`config/connected-merchants.js` + 单测；`.env.example` / `.env` 加 `PAYPAL_CP_*`；`.gitignore` 忽略 `data/connected-merchants.json`
 - [x] **CP-2** — Onboarding 产品（路由 + EJS + 前端 JS + webhook `MERCHANT.ONBOARDING.COMPLETED` 刷新）
@@ -16,7 +16,7 @@
 - [x] **CP-9** — Return 页自动记录/刷新商户（create-referral 的 return_url 带 `?tracking_id=`；Return 页按 tracking_id / merchantIdInPayPal 匹配或新建本地记录并自动刷新状态）；配置用 URL 页面（Logo / Return / Fee Table base URI）
 - [x] **CP-10** — Onboarding 页 `partner.js` mini-browser 站内注册链接（`data-paypal-button="true"` + `displayMode=minibrowser`）
 - [ ] **CP-6** — 用户在 `.env` 填 `PAYPAL_CP_CLIENT_ID` / `PAYPAL_CP_CLIENT_SECRET` / `PAYPAL_CP_BN_CODE` / `PAYPAL_CP_PARTNER_ID`
-- [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
+- [ ] **CP-7** — 在 Supabase 执行 `docs/ppintdocs/connected_path/2026-12-25-sql-connected-path-demo.md` 第 2 节并重启（首页出现 3 张橙色卡片）
 - [x] **CP-11** — SDK 加载重试、Buttons eligibility / Credit 支持、ACDC 渲染和表单校验、Apple/Google Pay 初始化优化；模拟回归和文档同步通过。
 - [x] **CP-12** — CP3 / CP4 部署沙盒无 Client Token 渲染验证。
 - [x] **CP-14** — Apple Pay 双域名关联、共享验证文件、域名 GET/POST、界面与 10 项本地测试。

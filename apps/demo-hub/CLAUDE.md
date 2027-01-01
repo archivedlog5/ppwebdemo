@@ -211,7 +211,7 @@ POST /paypal/jssdk-v5/api/spb-ecm/capture-order
 
 ## Connected Path（connected-v5）
 
-PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP4 / CP3 两种商户标识方式。代码已实现（2026-12-29），沙盒实测待补；设计与计划见 `docs/ppintdocs/`。
+PayPal PPCP Connected Path 演示：Partner 用 BN Code 代商户调用 API，CP4 / CP3 两种商户标识方式。代码已实现（2026-12-29），沙盒实测待补；设计与计划见 `docs/ppintdocs/connected_path/`。
 
 | product_key | 页面路由 | 说明 |
 |---|---|---|
@@ -235,11 +235,11 @@ API 前缀 `/paypal/connected-v5/api/`：`onboarding/create-referral`、`onboard
 - CP4 与 CP3 共用前端 `public/js/paypal/connected-v5/checkout.js`（按 `window.DEMO.mode` 区分 `'cp4' | 'cp3'`），差异只在后端
 - 付款页商户下拉框：原生 `<select>` + `<optgroup>` 列出**所有**商户——「可收款」组为 `status=ready`；`pending` / `not_ready` 放「未就绪」组并 `<option disabled>` 置灰 + 状态标签（`pending（等待商户授权）` / `not_ready（邮箱未确认 | 暂不可收款）`）。初始占位「请选择商户」，不自动选中；切换商户要销毁并重载 SDK（`merchant-id` 变化）并重新做 `isEligible()`
 - SDK 加载：每个商户只加载**一次**全组件 SDK（`components=buttons,card-fields,funding-eligibility,applepay,googlepay` + `enable-funding=paylater,credit,venmo` + `buyer-country=US`）；radio 切换只切 slot 显示 / 首次选中懒初始化，不重载 SDK；换商户串行重载，重载前先 `window.paypal.__internal_destroy__()`（否则 Bootstrap Error）；失败清除 Promise 并显示 Retry SDK loading
-- Apple Pay 域名验证（Sandbox）：`demo-20251229-001` 映射 `cpmerchant1.cwen5.com`，其他测试商户映射 `cpmerchant2.cwen5.com`。CP3 / CP4 共用 `/paypal/connected-v5/api/applepay/domains` GET/POST，使用商户 Auth-Assertion；三个 PayPal host 共用官方验证文件，直接返回 HTTP 200。选择商户自动导航到映射域名、保留 CP3/CP4 及付款参数。取消选择（Select a merchant）时保留 CP3/CP4、币种与金额并返回 `pp.cwen5.com`，URL 不带 `merchantId`；商户域名仅保留已选商户的 CP3/CP4 Checkout、Connected-v5 API 和静态资源，访问其他 PayPal Demo 或无商户 Checkout 时重定向至 `pp.cwen5.com`，主页仍走 `demo.cwen5.com`。详见 `docs/ppintdocs/2026-12-25-design-connected-path-demo.md`。
+- Apple Pay 域名验证（Sandbox）：`demo-20251229-001` 映射 `cpmerchant1.cwen5.com`，其他测试商户映射 `cpmerchant2.cwen5.com`。CP3 / CP4 共用 `/paypal/connected-v5/api/applepay/domains` GET/POST，使用商户 Auth-Assertion；三个 PayPal host 共用官方验证文件，直接返回 HTTP 200。选择商户自动导航到映射域名、保留 CP3/CP4 及付款参数。取消选择（Select a merchant）时保留 CP3/CP4、币种与金额并返回 `pp.cwen5.com`，URL 不带 `merchantId`；商户域名仅保留已选商户的 CP3/CP4 Checkout、Connected-v5 API 和静态资源，访问其他 PayPal Demo 或无商户 Checkout 时重定向至 `pp.cwen5.com`，主页仍走 `demo.cwen5.com`。详见 `docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`。
 - CP3/CP4 放款：默认 `INSTANT`，可选 `DELAYED`；服务器固定 `platform_fees` 金额为 2，币种随订单下拉框（默认 2.00 USD，零小数币种用 2），订单金额必须大于费用。DELAYED capture 成功后显示 Disburse Money，手动调用 `/api/checkout-cp3|checkout-cp4/disburse`；先查订单实际 capture ID，再调用 `/v1/payments/referenced-payouts-items`（Partner Token + BN Code）。显示 HTTP 状态、Debug-Id、响应 JSON；支持输入历史 DELAYED Order ID。Onboarding 可勾选 `DELAY_FUNDS_DISBURSEMENT`，需要 Partner App 支持且商户授权。
 - 付款页 radio：所有支付方式 radio 初始隐藏；每个商户 PayPal SDK 加载后统一检查 PayPal/Pay Later+Credit/Venmo/BCDC Buttons、ACDC CardFields、Apple Pay 浏览器及 merchant config、Google Pay merchant config 与 isReadyToPay。仅 eligible 的 radio 显示，保留当前已选且 eligible 的方式，否则选中首个 eligible 方式；无 eligible 时显示提示。按钮仍在列表底部首次选中才渲染。Apple/Google 配置及 ACDC 实例复用资格检查所得结果。
 - 付款资格与错误处理：Buttons 分开判断 funding source、eligibility 与 render；Pay Later 同时支持 PAYLATER 和 CREDIT；ACDC 三字段渲染成功后启用提交，`getState().isFormValid` 前置校验；Apple/Google Pay 分别检查 SDK、浏览器和商户资格。Token 验证、最新测试见 `docs/test-cases.md` 与 `docs/debug-log.md`。
-- 商户数据：第一期存本地 JSON `data/connected-merchants.json`（加入 `.gitignore`），`onboarding/merchants` 返回全部商户；JSON 结构与 Supabase 表见 `docs/ppintdocs/2026-12-25-design-connected-path-demo.md` §5、`2026-12-25-sql-connected-path-demo.md`
+- 商户数据：第一期存本地 JSON `data/connected-merchants.json`（加入 `.gitignore`），`onboarding/merchants` 返回全部商户；JSON 结构与 Supabase 表见 `docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md` §5、`docs/ppintdocs/connected_path/2026-12-25-sql-connected-path-demo.md`
 - Onboarding 商户列表：HTTP 502/503/504 自动重试一次，列表错误单独展示并保留已有列表和 Referral Link 创建结果；非 JSON 响应显示 HTTP 状态，Refresh 可手动重试。
 - Create Referral 表单提供四个 `products` 复选框（默认 `EXPRESS_CHECKOUT`，可选 `PAYMENT_METHODS`、`ADVANCED_VAULTING`、`PPCP`），附产品用途说明，提交所选数组；至少选择一个。
 - Onboarding 页 action_url 支持两种打开方式：普通跳转（Copy / Open ↗）和 `partner.js` mini-browser 弹窗（页面加载 partner.js，链接 `data-paypal-button="true"` + `target="PPFrame"` + `href=<action_url>&displayMode=minibrowser`）
@@ -530,9 +530,9 @@ nodemon 仅监听 `src/` 源码目录，匹配的源码文件变更自动重启�
 ## 参考文档
 
 - 通用新增 Demo 步骤：`docs/guides/add-product.md`
-- Connected Path 资料：`docs/ppintdocs/connected_path_partner_integration.md`
-- Connected Path 需求 / 设计 / 计划 / SQL / todo：`docs/ppintdocs/2026-12-25-*-connected-path-demo.md`
-- Connected Path 商户下拉框设计（2026-12-29）：`docs/ppintdocs/2026-12-29-design-connected-path-merchant-dropdown.md`
+- Connected Path 资料：`docs/ppintdocs/connected_path/connected_path_partner_integration.md`
+- Connected Path 需求 / 设计 / 计划 / SQL / todo：`docs/ppintdocs/connected_path/2026-12-25-*-connected-path-demo.md`
+- Connected Path 商户下拉框设计（2026-12-29）：`docs/ppintdocs/connected_path/2026-12-29-design-connected-path-merchant-dropdown.md`
 - JSSDK v5 专属规则 + 文件速查：`src/routes/paypal/jssdk-v5/CLAUDE.md`
 - Braintree 专属规则（BT-1 ~ BT-9）：`src/routes/braintree/CLAUDE.md`
 - Braintree 设计总览：`docs/design/braintree/2026-06-11-design-be-braintree.md`

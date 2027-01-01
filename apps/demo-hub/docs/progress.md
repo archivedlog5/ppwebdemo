@@ -41,7 +41,7 @@
 - `apps/demo-hub/src/config/paypal-cp.js`
 - `apps/demo-hub/test/connected-path.test.js`
 - `apps/demo-hub/docs/progress.md`（本条目）、`docs/test-cases.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`
 
 ---
 
@@ -62,8 +62,8 @@
 - `apps/demo-hub/src/views/paypal/connected-v5/checkout-cp3.ejs`
 - `apps/demo-hub/CLAUDE.md`
 - `apps/demo-hub/docs/progress.md`（本条目）、`docs/test-cases.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-29-plan-connected-path-demo-v2.md`
 
 ---
 
@@ -87,7 +87,7 @@
 
 - `views/paypal/connected-v5/onboarding.ejs`：页面加载 `https://www.paypal.com/webapps/merchantboarding/js/lib/lightbox/partner.js`；action_url 区新增 `<a id="referral-partnerjs-link" data-paypal-button="true" target="PPFrame">Sign up for PayPal</a>`
 - `public/js/paypal/connected-v5/onboarding.js`：拿到 action_url 后设置 href = `<action_url>&displayMode=minibrowser`（无 `?` 时用 `?`）；保留 Copy / Open ↗ 普通跳转
-- 文档同步：design / plan v2 追加 / ppintdocs todo（原「partner.js 站内注册」todo 勾掉）/ todos / test-cases / CLAUDE.md
+- 文档同步：design / plan v2 追加 / ppintdocs/connected_path todo（原「partner.js 站内注册」todo 勾掉）/ todos / test-cases / CLAUDE.md
 - **验证**：EJS 编译通过；harness 渲染 onboarding 200，页面含 `data-paypal-button="true"`、`target="PPFrame"`、partner.js、`displayMode=minibrowser`
 
 **改动文件：**
@@ -95,9 +95,9 @@
 - `apps/demo-hub/src/public/js/paypal/connected-v5/onboarding.js`
 - `apps/demo-hub/CLAUDE.md`
 - `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-29-plan-connected-path-demo-v2.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-todo-connected-path-demo.md`
 
 ---
 
@@ -127,7 +127,7 @@
   - 匹配到记录后自动 `refreshMerchant` 刷新（`ready` / `not_ready` / 仍 `pending`），页面展示状态表 + `PayPal-Debug-Id`；刷新失败保留本地记录并显示错误
   - 无参数访问仍显示空状态；query 参数表保留
 - **测试**：`test/connected-path.test.js` 新增 `reconcileReturnMerchant` 用例（15/15 通过）；harness 验证 return 带参（命中/新建/仅 merchantId/未匹配/无参）5 种路径
-- **文档同步**：design / req / plan v2 追加 / ppintdocs todo / todos / test-cases / debug-log / `apps/demo-hub/CLAUDE.md` Connected Path 节
+- **文档同步**：design / req / plan v2 追加 / ppintdocs/connected_path todo / todos / test-cases / debug-log / `apps/demo-hub/CLAUDE.md` Connected Path 节
 
 **改动文件：**
 - `apps/demo-hub/src/routes/paypal/connected-v5/onboarding.js`
@@ -136,10 +136,10 @@
 - `apps/demo-hub/test/connected-path.test.js`
 - `apps/demo-hub/CLAUDE.md`
 - `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`、`docs/debug-log.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-req-connected-path-demo.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-req-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-29-plan-connected-path-demo-v2.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-todo-connected-path-demo.md`
 
 ---
 
@@ -167,7 +167,7 @@
 
 ## 2026-12-29 — PayPal Connected Path（connected-v5）首次实现 — 待沙盒人工验证
 
-按 `docs/ppintdocs/` 设计与 2026-12-29 商户下拉框补充设计，首次落地 connected-v5（此前仓库只有文档，没有代码）。
+按 `docs/ppintdocs/connected_path/` 设计与 2026-12-29 商户下拉框补充设计，首次落地 connected-v5（此前仓库只有文档，没有代码）。
 
 - **共享模块**：`config/paypal-cp.js`（partner token 8h 缓存、`buildAuthAssertion`、`buildPartnerHeaders`、`cpRequest` 捕获 `PayPal-Debug-Id`、`getPartnerClientToken`、`buildConnectedOrderBody`）；`config/connected-merchants.js`（本地 JSON 原子写：`list / find* / upsertByTrackingId / updateByTrackingId`）
 - **onboarding**：`routes/paypal/connected-v5/onboarding.js` + EJS + 前端 JS（①创建链接 ②action_url 复制/打开 ③商户列表含 Check status ④Debug-Id + raw response）；`webhook-listener.js` 收到 `MERCHANT.ONBOARDING.COMPLETED` 时调用 `handleOnboardingCompleted` 刷新本地状态
@@ -194,8 +194,8 @@
 - `apps/demo-hub/package.json`（`test` 脚本）
 - `apps/demo-hub/test/connected-path.test.js`（新建）
 - `.gitignore`（忽略 `apps/demo-hub/data/connected-merchants.json`）
-- `apps/demo-hub/docs/ppintdocs/2026-12-29-plan-connected-path-demo-v2.md`（新建）
-- `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-29-plan-connected-path-demo-v2.md`（新建）
+- `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-todo-connected-path-demo.md`
 - `apps/demo-hub/docs/todos.md`、`docs/progress.md`（本条目）、`docs/test-cases.md`、`docs/debug-log.md`
 
 ---

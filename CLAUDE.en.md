@@ -58,7 +58,8 @@ payment-playground/
 │   │   │   ├── req/
 │   │   │   ├── design/
 │   │   │   ├── plans/
-│   │   │   ├── ppintdocs/          # Connected Path (PPCP) docs: requirements/design/plan/SQL/todo
+│   │   │   ├── ppintdocs/          # PayPal integration docs
+│   │   │   │   └── connected_path/ # Connected Path (PPCP): requirements/design/plan/SQL/todo
 │   │   │   ├── todos.md
 │   │   │   ├── context.md
 │   │   │   ├── progress.md

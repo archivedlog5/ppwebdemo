@@ -63,7 +63,7 @@ Progressive 接入、Casual 卖家、Partner Fee、延迟打款、Vault（mercha
 - [x] ACDC 等待三个字段渲染并在提交前校验有效性。
 - [ ] 最新部署后逐项浏览器验收及沙盒交易。
 
-模拟回归与真实页面 Token 初始化证据见 `../test-cases.md`。
+模拟回归与真实页面 Token 初始化证据见 `../../test-cases.md`。
 
 ## Apple Pay 域名验证补充（2026-12-30）
 

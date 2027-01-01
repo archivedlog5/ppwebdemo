@@ -11,11 +11,11 @@
 **Tech Stack:** Node.js + Express + EJS + Vanilla JS（IIFE）+ node-fetch；测试用 Node 内置 `node:test`（无新增依赖）。
 
 **Spec:**
-- 需求：`docs/ppintdocs/2026-12-25-req-connected-path-demo.md`
-- 设计：`docs/ppintdocs/2026-12-25-design-connected-path-demo.md`
-- 商户下拉框设计：`docs/ppintdocs/2026-12-29-design-connected-path-merchant-dropdown.md`
-- 资料：`docs/ppintdocs/connected_path_partner_integration.md`
-- SQL：`docs/ppintdocs/2026-12-25-sql-connected-path-demo.md`
+- 需求：`docs/ppintdocs/connected_path/2026-12-25-req-connected-path-demo.md`
+- 设计：`docs/ppintdocs/connected_path/2026-12-25-design-connected-path-demo.md`
+- 商户下拉框设计：`docs/ppintdocs/connected_path/2026-12-29-design-connected-path-merchant-dropdown.md`
+- 资料：`docs/ppintdocs/connected_path/connected_path_partner_integration.md`
+- SQL：`docs/ppintdocs/connected_path/2026-12-25-sql-connected-path-demo.md`
 
 ## Global Constraints
 
@@ -159,9 +159,9 @@
 
 **Files:**
 - Modify: `apps/demo-hub/docs/todos.md`、`docs/progress.md`、`docs/test-cases.md`、`docs/debug-log.md`
-- Modify: `apps/demo-hub/docs/ppintdocs/2026-12-25-todo-connected-path-demo.md`（按实际状态勾选）
+- Modify: `apps/demo-hub/docs/ppintdocs/connected_path/2026-12-25-todo-connected-path-demo.md`（按实际状态勾选）
 
-- [x] **Step 1: 更新 todos / progress / test-cases（新增 CP 用例，含下拉框分组置灰）/ debug-log（探针待确认项）/ ppintdocs todo**
+- [x] **Step 1: 更新 todos / progress / test-cases（新增 CP 用例，含下拉框分组置灰）/ debug-log（探针待确认项）/ ppintdocs/connected_path todo**
 
 ---
 

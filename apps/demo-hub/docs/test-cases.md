@@ -437,7 +437,7 @@
 
 ## PayPal Connected Path（connected-v5）（2026-12-29）
 
-> 路由：`/paypal/connected-v5/onboarding`、`/paypal/connected-v5/checkout-cp4`、`/paypal/connected-v5/checkout-cp3` · 文档：`docs/ppintdocs/` · 单元测试：`cd apps/demo-hub && npm test`（`test/connected-path.test.js`）
+> 路由：`/paypal/connected-v5/onboarding`、`/paypal/connected-v5/checkout-cp4`、`/paypal/connected-v5/checkout-cp3` · 文档：`docs/ppintdocs/connected_path/` · 单元测试：`cd apps/demo-hub && npm test`（`test/connected-path.test.js`）
 > 前提：`.env` 已填 `PAYPAL_CP_*`；Supabase 已执行 SQL 第 2 节并重启。
 
 ### 单元测试（`npm test`，16 用例）
